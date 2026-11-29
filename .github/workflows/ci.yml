@@ -11,8 +11,9 @@ on:
     paths-ignore:
       - "**.md"
   pull_request:
-    # Sem filtro de caminhos: os 3 jobs são checks obrigatórios do main,
-    # e um PR sem eles ficaria bloqueado.
+    # Sem filtro de caminhos: edge-functions, flutter e worker são checks
+    # obrigatórios do main, e um PR sem eles ficaria bloqueado. O job database
+    # roda junto, mas não é obrigatório.
   workflow_dispatch: {}
 
 permissions:
@@ -96,3 +97,27 @@ jobs:
 
       - name: AC1 — cargo test
         run: cargo test
+
+  database:
+    name: Banco (PostgreSQL e PGlite)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Instalar PostgreSQL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16
+          echo "PG_BIN=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
+
+      - name: Testar o banco em instâncias descartáveis
+        run: bash scripts/test-database.sh

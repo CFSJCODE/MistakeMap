@@ -7,6 +7,7 @@
     "supabase/functions/**",
     "scripts/**",
     "appmistakemap/database/**",
-    "appmistakemap/android/app/src/main/AndroidManifest.xml"
+    "appmistakemap/android/app/src/main/AndroidManifest.xml",
+    ".github/workflows/ci.yml"
   ]
 }
