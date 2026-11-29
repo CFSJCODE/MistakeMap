@@ -9,6 +9,7 @@ import '../billing/checkout_models.dart' show formatBrl;
 import '../school/escola_ui.dart';
 import '../theme/botao_redondo.dart';
 import '../theme/design_tokens.dart';
+import '../theme/formatters.dart' show formatThousands;
 import '../theme/glass_surface.dart';
 import 'school_reports.dart';
 
@@ -294,11 +295,17 @@ class _PedagogicalView extends StatelessWidget {
         _KpiRow([
           _Kpi(
             'Alunos ativos no mês',
-            cur == null ? '—' : formatInt(cur.activeStudents),
+            cur == null ? '—' : formatThousands(cur.activeStudents),
           ),
-          _Kpi('Análises no mês', cur == null ? '—' : formatInt(cur.analyses)),
-          _Kpi('Práticas no mês', cur == null ? '—' : formatInt(cur.practices)),
-          _Kpi('Turmas', formatInt(report.classes.length)),
+          _Kpi(
+            'Análises no mês',
+            cur == null ? '—' : formatThousands(cur.analyses),
+          ),
+          _Kpi(
+            'Práticas no mês',
+            cur == null ? '—' : formatThousands(cur.practices),
+          ),
+          _Kpi('Turmas', formatThousands(report.classes.length)),
         ]),
         CartaoEscola(
           titulo: 'Alunos ativos por mês',
@@ -310,7 +317,7 @@ class _PedagogicalView extends StatelessWidget {
               values: [for (final u in usage) u.activeStudents.toDouble()],
               months: [for (final u in usage) u.month],
               color: ReportColors.bar,
-              format: (v) => '${formatInt(v.round())} alunos',
+              format: (v) => '${formatThousands(v.round())} alunos',
               semantics: 'Alunos ativos por mês',
             ),
             Align(
@@ -330,7 +337,7 @@ class _PedagogicalView extends StatelessWidget {
               values: [for (final u in usage) u.analyses.toDouble()],
               months: [for (final u in usage) u.month],
               color: ReportColors.series[2],
-              format: (v) => '${formatInt(v.round())} análises',
+              format: (v) => '${formatThousands(v.round())} análises',
               semantics: 'Análises por mês',
             ),
           ],
@@ -343,7 +350,7 @@ class _PedagogicalView extends StatelessWidget {
               values: [for (final u in usage) u.practices.toDouble()],
               months: [for (final u in usage) u.month],
               color: ReportColors.series[1],
-              format: (v) => '${formatInt(v.round())} práticas',
+              format: (v) => '${formatThousands(v.round())} práticas',
               semantics: 'Práticas por mês',
             ),
           ],
@@ -371,8 +378,8 @@ class _PedagogicalView extends StatelessWidget {
                     _HBar(
                       errorTypeLabel(t.type),
                       t.errors.toDouble(),
-                      '${formatInt(t.errors)} erros · '
-                      '${formatInt(t.students)} alunos',
+                      '${formatThousands(t.errors)} erros · '
+                      '${formatThousands(t.students)} alunos',
                     ),
                 ],
                 color: ReportColors.bar,
@@ -425,7 +432,7 @@ class _ClassRow extends StatelessWidget {
               ),
             ),
             Text(
-              '${formatInt(c.active28d)} de ${formatInt(c.students)} ativos · '
+              '${formatThousands(c.active28d)} de ${formatThousands(c.students)} ativos · '
               '${c.assignments} tarefas',
               style: TextStyle(color: MistakeMapDesign.steel),
             ),
@@ -545,7 +552,8 @@ class _Heatmap extends StatelessWidget {
     final n = c.byType[type] ?? 0;
     final t = n / maxCell;
     return Tooltip(
-      message: '${c.title} · ${errorTypeLabel(type)}: ${formatInt(n)} erros',
+      message:
+          '${c.title} · ${errorTypeLabel(type)}: ${formatThousands(n)} erros',
       child: Container(
         height: 36,
         margin: const EdgeInsets.all(1),
@@ -555,7 +563,7 @@ class _Heatmap extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
         ),
         child: Text(
-          n == 0 ? '' : formatInt(n),
+          n == 0 ? '' : formatThousands(n),
           style: Tipo.legenda.copyWith(color: ReportColors.heatInk(t)),
         ),
       ),
@@ -593,7 +601,7 @@ class _FinancialView extends StatelessWidget {
             current == null ? '—' : formatBrl(current.total),
             note: current == null
                 ? null
-                : '${formatInt(current.activeStudents)} alunos ativos',
+                : '${formatThousands(current.activeStudents)} alunos ativos',
           ),
         ]),
         CartaoEscola(
@@ -759,7 +767,7 @@ class _InvoiceRow extends StatelessWidget {
               Text(
                 '${monthLabel(i.referenceMonth)} · '
                 '${invoiceKindLabel(i.kind)} · '
-                '${formatInt(i.students)} alunos',
+                '${formatThousands(i.students)} alunos',
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   color: MistakeMapDesign.deep,

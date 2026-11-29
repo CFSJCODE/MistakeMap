@@ -4,6 +4,7 @@ import 'package:appmistakemap/reports/school_reports_page.dart';
 import 'package:appmistakemap/school/escola_repositorio.dart';
 import 'package:appmistakemap/school/painel_escola.dart';
 import 'package:appmistakemap/school/perfil_modelos.dart';
+import 'package:appmistakemap/theme/formatters.dart' show formatThousands;
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -221,7 +222,7 @@ void main() {
 
     test('rótulos de mês e milhar', () {
       expect(monthLabel(DateTime(2026, 7)), 'jul/26');
-      expect(formatInt(19156), '19.156');
+      expect(formatThousands(19156), '19.156');
     });
   });
 
