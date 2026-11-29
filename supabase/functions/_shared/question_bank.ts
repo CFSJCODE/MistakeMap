@@ -97,15 +97,79 @@ export function normalizeText(value: string): string {
     .trim();
 }
 
-/** Número digitado pelo aluno: aceita vírgula ou ponto decimal, notação
- *  científica e unidade escrita depois do número ("330 Ω", "1,5 A"). */
+const FULL_NUMBER = /^([+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:e[+-]?\d+)?)$/i;
+// "1.020": só dígitos, só um ponto, exatamente 3 dígitos depois -- é o
+// único formato em que ponto-como-milhar e ponto-como-decimal (1020 ou
+// 1,02) são ambíguos. Qualquer outro formato usa ponto como decimal.
+const BR_THOUSAND = /^([+-]?)(\d{1,3})\.(\d{3})$/;
+
+/** Uma ou duas leituras possíveis de um numeral já sem espaços. A segunda
+ *  leitura só existe no formato ambíguo de milhar brasileiro. */
+function numberReadings(numeral: string): number[] | null {
+  const br = numeral.match(BR_THOUSAND);
+  if (br) {
+    const sign = br[1] === "-" ? -1 : 1;
+    const asThousand = sign * Number(br[2] + br[3]);
+    const asDecimal = sign * Number(`${br[2]}.${br[3]}`);
+    return [asThousand, asDecimal];
+  }
+  if (!FULL_NUMBER.test(numeral)) return null;
+  const n = Number(numeral.replace(",", "."));
+  return Number.isFinite(n) ? [n] : null;
+}
+
+/** Número digitado pelo aluno: aceita vírgula ou ponto decimal e notação
+ *  científica, mas exige a resposta inteira (sem texto sobrando). No
+ *  formato ambíguo de milhar brasileiro ("1.020"), devolve a leitura como
+ *  milhar; use numberReadings() para considerar as duas. */
 export function parseNumber(raw: string): number | null {
-  const m = raw.trim().replace(/\s+/g, "").match(
-    /^([+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:e[+-]?\d+)?)/i,
-  );
-  if (!m) return null;
-  const n = Number(m[1].replace(",", "."));
-  return Number.isFinite(n) ? n : null;
+  const readings = numberReadings(raw.trim().replace(/\s+/g, ""));
+  return readings ? readings[0] : null;
+}
+
+/** Grafias aceitas para a unidade da questão, além da escrita exata do
+ *  catálogo. Comparação ignora caixa e normaliza Ω (U+2126 e U+03A9). */
+const UNIT_ALIASES: Record<string, string[]> = {
+  "ω": ["ohm", "ohms"],
+};
+
+function foldUnit(u: string): string {
+  return u.normalize("NFKC").toLowerCase();
+}
+
+function unitVariants(unit: string): string[] {
+  const canon = unit.trim();
+  if (!canon) return [];
+  const aliases = UNIT_ALIASES[foldUnit(canon)] ?? [];
+  return [canon, ...aliases].sort((a, b) => b.length - a.length);
+}
+
+/** Resposta de questão numérica já validada: as leituras possíveis do
+ *  número e o texto normalizado para o histórico (número como o aluno
+ *  digitou + a unidade do jeito que o catálogo escreve). `null` quando a
+ *  resposta não é um número só, com ou sem a própria unidade da questão. */
+function parseNumericAnswer(
+  raw: string,
+  unit: string,
+): { readings: number[]; normalized: string } | null {
+  const collapsed = raw.trim().replace(/\s+/g, "");
+  if (!collapsed) return null;
+  const bare = numberReadings(collapsed);
+  if (bare) {
+    return {
+      readings: bare,
+      normalized: unit ? `${collapsed} ${unit}` : collapsed,
+    };
+  }
+  for (const variant of unitVariants(unit)) {
+    const folded = foldUnit(collapsed);
+    const foldedVariant = foldUnit(variant);
+    if (!folded.endsWith(foldedVariant)) continue;
+    const numPart = collapsed.slice(0, collapsed.length - variant.length);
+    const readings = numberReadings(numPart);
+    if (readings) return { readings, normalized: `${numPart} ${unit}` };
+  }
+  return null;
 }
 
 function near(value: number, target: number, spec: Record<string, unknown>) {
@@ -222,29 +286,35 @@ export function gradeObjective(q: Question, rawResponse: unknown): Grade {
     }
     case "numerica": {
       const raw = textAnswer(response.value, 40);
-      const value = parseNumber(raw);
-      if (value === null) {
+      const unit = String(q.payload.unit ?? "").trim();
+      const parsed = parseNumericAnswer(raw, unit);
+      if (parsed === null) {
         throw new PublicError(
           400,
           "invalid_number",
-          "Digite só o número (use vírgula ou ponto para decimais).",
+          unit
+            ? `Digite só o número, sozinho ou com a unidade da questão (${unit}). Use vírgula ou ponto para decimais.`
+            : "Digite só o número (use vírgula ou ponto para decimais).",
         );
       }
-      const correct = near(value, Number(q.answer.value), q.answer);
+      const { readings } = parsed;
+      const target = Number(q.answer.value);
+      const correct = readings.some((v) => near(v, target, q.answer));
+      // Entre as leituras ambíguas (milhar x decimal), o diagnóstico usa a
+      // primeira que bater com algum erro comum.
       let diagnosis: unknown;
       if (!correct) {
         for (const c of (q.answer.common_errors as unknown[] ?? [])) {
           const spec = record(c);
-          if (near(value, Number(spec.value), spec)) {
+          if (readings.some((v) => near(v, Number(spec.value), spec))) {
             diagnosis = spec;
             break;
           }
         }
       }
-      const unit = String(q.payload.unit ?? "").trim();
       return result(
         [{ id: "valor", correct, diagnosis }],
-        unit ? `${raw.replace(unit, "").trim()} ${unit}` : raw,
+        parsed.normalized,
       );
     }
     case "lacuna": {

@@ -122,6 +122,56 @@ Deno.test("numérica aceita vírgula, unidade e erros comuns", () => {
   assert.equal(parseNumber(",5"), 0.5);
 });
 
+Deno.test("numérica recusa outra unidade, expressão e expoente incompleto", () => {
+  const nu = q("numerica", { unit: "Ω" }, { value: 1020, tolerance: 0.5 });
+  const invalidNumber = (raw: string) =>
+    assert.throws(
+      () => gradeObjective(nu, { value: raw }),
+      (e: unknown) => e instanceof PublicError && e.code === "invalid_number",
+    );
+  // Caso adversarial da QA: nenhum vale ponto para 1020 Ω.
+  invalidNumber("1020 A");
+  invalidNumber("1020 kΩ");
+  invalidNumber("1020/2");
+  invalidNumber("1020e");
+  // A mensagem diz a unidade esperada.
+  try {
+    gradeObjective(nu, { value: "1020 A" });
+    assert.fail("devia ter lançado invalid_number");
+  } catch (e) {
+    assert.ok(e instanceof PublicError);
+    assert.match((e as PublicError).publicMessage, /Ω/);
+  }
+});
+
+Deno.test("numérica aceita grafias equivalentes da unidade", () => {
+  const nu = q("numerica", { unit: "Ω" }, { value: 1020, tolerance: 0.5 });
+  for (
+    const texto of ["1020 ohm", "1020 ohms", "1020ohms", "1020 Ω", "1020Ω"]
+  ) {
+    const g = gradeObjective(nu, { value: texto });
+    assert.equal(g.is_correct, true, texto);
+    // O histórico sempre normaliza para a grafia do catálogo (sem duplicar
+    // nem perder a unidade, como acontecia antes com unidade errada).
+    assert.equal(g.student_answer, "1020 Ω", texto);
+  }
+});
+
+Deno.test("numérica: milhar brasileiro ambíguo aceita as duas leituras", () => {
+  const nu = q("numerica", { unit: "Ω" }, { value: 1020, tolerance: 0.5 });
+  // "1.020" pode ser 1020 (milhar) ou 1,02 (decimal); 1020 cai na
+  // tolerância do gabarito, então é aceito.
+  const milhar = gradeObjective(nu, { value: "1.020" });
+  assert.equal(milhar.is_correct, true);
+  assert.equal(milhar.student_answer, "1.020 Ω");
+  const comUnidade = gradeObjective(nu, { value: "1.020 Ω" });
+  assert.equal(comUnidade.is_correct, true);
+  // Fora do formato exato de milhar (outra quantidade de dígitos depois do
+  // ponto), ponto continua decimal.
+  const decimalComum = q("numerica", {}, { value: 1.5, tolerance: 0.01 });
+  assert.equal(gradeObjective(decimalComum, { value: "1.5" }).is_correct, true);
+});
+
 Deno.test("lacunas ignoram acento, caixa e ponto final", () => {
   const la = q("lacuna", {
     blanks: [{ id: "1", text: "Lacuna 1" }, { id: "2", text: "Lacuna 2" }],
