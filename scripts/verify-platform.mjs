@@ -39,12 +39,21 @@ await db.exec(await migration("20261106030000_content_editor.sql"));
 await db.exec(await migration("20261106040000_account_lifecycle.sql"));
 await db.exec(await migration("20261106060000_teacher_feedback.sql"));
 await db.exec(await migration("20261106080000_study_milestones.sql"));
+await db.exec("ALTER TABLE auth.users ADD COLUMN email text");
+await db.exec(await migration("20261108030000_question_bank.sql"));
+await db.exec(await migration("20261111050000_schools_and_roles.sql"));
+await db.exec(await migration("20261111200000_class_map_assignments.sql"));
+await db.exec(await migration("20261111210000_school_plans_quota.sql"));
+await db.exec(await migration("20261113180000_school_it_admin.sql"));
 const user = randomUUID(),
   other = randomUUID(),
   teacher = randomUUID(),
   admin = randomUUID();
 for (const uid of [user, other, teacher, admin]) {
-  await db.query("INSERT INTO auth.users(id) VALUES($1)", [uid]);
+  await db.query("INSERT INTO auth.users(id, email) VALUES($1, $2)", [
+    uid,
+    `${uid}@example.test`,
+  ]);
   await db.query(
     "INSERT INTO profiles(id,education_level,role) VALUES($1,'ensino_superior',$2)",
     [uid, uid === admin ? "admin" : "user"],
