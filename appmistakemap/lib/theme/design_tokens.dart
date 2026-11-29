@@ -42,6 +42,7 @@ final class PaletaMistakeMap {
     required this.innerShade,
     required this.sombra,
     required this.veu,
+    required this.heatRamp,
   });
 
   final Brightness brightness;
@@ -53,6 +54,11 @@ final class PaletaMistakeMap {
 
   /// Cor base das sombras (com alfa) e do véu atrás de diálogos.
   final Color sombra, veu;
+
+  /// Rampa sequencial (claro ao escuro) na família do Azure, para intensidade
+  /// em mapas de calor. Diferente dos acentos Aurora (categóricos): aqui o
+  /// degradê em si é a informação.
+  final List<Color> heatRamp;
 
   /// Obsidian Glass claro: a aparência publicada até aqui, valor a valor.
   static const claro = PaletaMistakeMap(
@@ -114,6 +120,15 @@ final class PaletaMistakeMap {
     ),
     sombra: Color(0xFF11212D),
     veu: Color(0x6606141B),
+    heatRamp: [
+      Color(0xFFF0F5FC),
+      Color(0xFFCDE2FB),
+      Color(0xFF9EC5F4),
+      Color(0xFF6DA7EC),
+      Color(0xFF3987E5),
+      Color(0xFF256ABF),
+      Color(0xFF184F95),
+    ],
   );
 
   /// Obsidian Glass escuro: o mesmo Obsidian como fundo, vidro grafite e as
@@ -177,6 +192,15 @@ final class PaletaMistakeMap {
     ),
     sombra: Color(0xFF000000),
     veu: Color(0x99000000),
+    heatRamp: [
+      Color(0xFF1A2633),
+      Color(0xFF1B3250),
+      Color(0xFF1D4373),
+      Color(0xFF205796),
+      Color(0xFF2A6FC0),
+      Color(0xFF4C8FE0),
+      Color(0xFF7FB2F0),
+    ],
   );
 }
 
@@ -249,6 +273,11 @@ abstract final class MistakeMapDesign {
   static Color get bad => coralInk;
   static Color get ai => violetInk;
 
+  /// Rampa sequencial de 7 tons (claro ao escuro) para intensidade em mapas
+  /// de calor; nunca categórica. Para séries lado a lado, use os acentos
+  /// Aurora (ex. [azure], [amber], [mint]).
+  static List<Color> get heatRamp => paleta.heatRamp;
+
   // ─── Papéis usados pelas telas ────────────────────────────────────────────
   static const accent = aqua; // preenchimento do botão principal
 
@@ -296,6 +325,12 @@ abstract final class MistakeMapDesign {
     end: Alignment.bottomRight,
     colors: [Color(0xFF08736A), Color(0xFF1F5FBF), Color(0xFF5532C9)],
   );
+
+  /// Dourado metálico: fora da família Aurora, só para ouro físico (o chip
+  /// do cartão de crédito). Igual nas duas aparências.
+  static const gold = Color(0xFFBFA45E);
+  static const goldLight = Color(0xFFE9D9A6);
+  static const goldChip = LinearGradient(colors: [goldLight, gold]);
 
   // ─── Aurora Glass: hierarquia Fluent + vidro líquido ─────────────────────
   // L0 Mica: o fundo Aurora fixo. L1 Acrílico: cartões e painéis, quase
@@ -502,6 +537,11 @@ abstract final class Tipo {
     fontWeight: FontWeight.w600,
     color: MistakeMapDesign.abyss,
   );
+
+  /// Título de componente no tamanho do corpo (15): cabeçalho de cartão
+  /// denso, onde [tituloComponente] (16) é grande demais.
+  static TextStyle get subtitulo => tituloComponente.copyWith(fontSize: 15);
+
   static TextStyle get corpo => TextStyle(
     fontWeight: FontWeight.w400,
     fontSize: 15,
@@ -536,6 +576,18 @@ abstract final class Tipo {
     fontWeight: FontWeight.w700,
     letterSpacing: .6,
   );
+
+  // ─── Tamanhos soltos, para copyWith sobre um estilo que já existe ────────
+  // (ex. a tipografia padrão do Material em ThemeData). Quando o widget
+  // precisa de um TextStyle completo, use os getters acima.
+
+  /// Rótulo de controle denso (segmentado, menu, item de lista) quando o
+  /// widget já define peso e cor e só falta o tamanho. Igual a [legenda] + 2.
+  static const controle = 14.0;
+
+  /// Título de AppBar do tema Material: entre [tituloSecao] (18) e
+  /// [tituloPagina] (24).
+  static const tituloBarra = 20.0;
 }
 
 /// Durações e curvas: 120 a 300 ms, nada mais longo em interação.

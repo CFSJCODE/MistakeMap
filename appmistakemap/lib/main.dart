@@ -82,31 +82,23 @@ Color get contentBlue => MistakeMapDesign.content;
 // Preenchimento do botão principal (Aqua); a tinta escura vem do contraste.
 const Color kAcento = MistakeMapDesign.accent;
 
-// Cores de estado do app. Os nomes vêm da paleta Material antiga; os valores
-// são as tintas dos acentos Aurora, legíveis sobre a superfície do tema.
+// Cores de estado do app. Os nomes vêm da paleta Material antiga (as
+// variações 300/400/600/700 marcavam intensidade); os valores são sempre as
+// tintas únicas dos acentos Aurora (MistakeMapDesign.ok/warn/bad), a mesma
+// cor de erro/atenção/sucesso do resto do app nas duas aparências.
 abstract final class Cores {
   static const Color branco = Color(0xFFFFFFFF);
   static const Color transparente = Color(0x00000000);
-  static Color get vermelho => MistakeMapDesign.coralInk;
+  static Color get vermelho => MistakeMapDesign.bad;
   static const Color vermelho300 = MistakeMapDesign.coral;
-  static Color get vermelho400 => MistakeMapDesign.escuro
-      ? MistakeMapDesign.coralInk
-      : const Color(0xFFC8364A);
-  static Color get vermelho600 => MistakeMapDesign.coralInk;
-  static Color get vermelho700 => MistakeMapDesign.escuro
-      ? MistakeMapDesign.coralInk
-      : const Color(0xFF9E1F31);
-  static Color get verde => MistakeMapDesign.mintInk;
-  static Color get verde600 => MistakeMapDesign.escuro
-      ? MistakeMapDesign.mintInk
-      : const Color(0xFF0F6640);
-  static Color get laranja => MistakeMapDesign.amberInk;
-  static Color get laranja400 => MistakeMapDesign.escuro
-      ? MistakeMapDesign.amberInk
-      : const Color(0xFF9A5E00);
-  static Color get laranja700 => MistakeMapDesign.escuro
-      ? MistakeMapDesign.amberInk
-      : const Color(0xFF7A4900);
+  static Color get vermelho400 => MistakeMapDesign.bad;
+  static Color get vermelho600 => MistakeMapDesign.bad;
+  static Color get vermelho700 => MistakeMapDesign.bad;
+  static Color get verde => MistakeMapDesign.ok;
+  static Color get verde600 => MistakeMapDesign.ok;
+  static Color get laranja => MistakeMapDesign.warn;
+  static Color get laranja400 => MistakeMapDesign.warn;
+  static Color get laranja700 => MistakeMapDesign.warn;
   static const Color ambar = MistakeMapDesign.amber;
   static Color get azul600 => MistakeMapDesign.azureInk;
   static Color get cinza => MistakeMapDesign.steel;
@@ -202,7 +194,7 @@ FluentThemeData _temaFluent(PaletaMistakeMap paleta) => FluentThemeData(
       background: Cores.transparente,
       foreground: MistakeMapDesign.aquaInk,
       padding: kDefaultButtonPadding,
-      fontSize: 14,
+      fontSize: Tipo.controle,
     ),
   ),
 );
@@ -741,7 +733,7 @@ MenuFlyoutItemBuilder _itemMenu({
           radius: 4,
           background: Cores.transparente,
           foreground: cor ?? contentBlue,
-          fontSize: 14,
+          fontSize: Tipo.controle,
           padding: const EdgeInsetsDirectional.only(
             top: 4,
             bottom: 4,
@@ -752,7 +744,7 @@ MenuFlyoutItemBuilder _itemMenu({
           backgroundColor: const WidgetStatePropertyAll(Cores.transparente),
           textStyle: const WidgetStatePropertyAll(
             TextStyle(
-              fontSize: 14,
+              fontSize: Tipo.controle,
               fontWeight: FontWeight.w400,
               letterSpacing: -0.15,
             ),
@@ -4629,7 +4621,7 @@ class _ExercicioCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.start,
-                  style: Tipo.tituloComponente.copyWith(fontSize: 15),
+                  style: Tipo.subtitulo,
                 ),
                 const SizedBox(height: Espaco.xs),
                 Wrap(
