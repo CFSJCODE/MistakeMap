@@ -4,6 +4,8 @@ import 'package:appmistakemap/billing/checkout_page.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fonte_de_teste.dart';
+
 CheckoutPlan _plan(String id) => checkoutPlans.firstWhere((p) => p.id == id);
 
 Future<void> _tap(WidgetTester tester, Key key) async {
@@ -77,7 +79,10 @@ class _FakeBilling implements BillingRepository {
   }
 }
 
+// Fonte real: com a fonte padrão dos testes (cada letra um quadrado) os
+// benefícios não cabem no cartão do carrossel e os planos viram lista.
 Widget _app(_FakeBilling billing) => FluentApp(
+  theme: FluentThemeData(fontFamily: 'Roboto'),
   home: SchoolCheckoutPage(
     schoolName: 'Colégio Nexo — Unidade Vale do Ferro',
     gateway: ServerCheckoutGateway(repository: billing, schoolId: 'sch-1'),
@@ -86,6 +91,8 @@ Widget _app(_FakeBilling billing) => FluentApp(
 );
 
 void main() {
+  setUpAll(carregarRoboto);
+
   group('Estimativa (mesma conta do banco)', () {
     test('Escola anual cobra R\$ 9,90 por aluno', () {
       final quote = CheckoutQuote.estimate(
