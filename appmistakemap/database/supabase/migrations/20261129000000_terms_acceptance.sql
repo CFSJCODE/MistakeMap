@@ -37,7 +37,7 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Função para verificar se o usuário aceitou a versão atual dos termos.
-create or replace function public.user_accepted_current_terms(p_user uuid default (select auth.uid()))
+create or replace function public.user_accepted_current_terms(p_user uuid default auth.uid())
 returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists(
@@ -76,7 +76,7 @@ $$;
 create or replace function public.my_terms_accepted()
 returns boolean
 language sql stable security definer set search_path = '' as $$
-  select public.user_accepted_current_terms((select auth.uid()))
+  select public.user_accepted_current_terms(auth.uid())
 $$;
 
 revoke all on function public.current_terms_version() from public, anon;
