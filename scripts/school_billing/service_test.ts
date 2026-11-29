@@ -250,14 +250,20 @@ try {
   ok(polled.invoice.nfse_status === "not_configured", "nota espera a configuração municipal");
 
   // Fechamento: mês anterior com ativos reais, cobrança emitida pelo cron.
+  await sql`UPDATE public.schools SET cnpj = null WHERE id = ${small}`;
   await sql`INSERT INTO public.school_usage_months(school_id, month, plan, active_students, extra_analyses)
-    VALUES (${rede}, (public.school_usage_month() - interval '1 month')::date, 'plus', 1940, 120)`;
-  const [{ n }] = await sql`SELECT public.school_close_month() AS n`;
-  ok(n === 1, "fechamento do mês gera a fatura da rede");
-  const result = await issuePending(sql, asaas);
-  // As duas faturas da escola do tests.sql não têm CNPJ: ficam pendentes com
-  // o motivo, para o reenvio.
-  ok(result.issued === 1 && result.failed === 2, "cron emite a fatura pendente e guarda a que falhou");
+    VALUES (${rede}, (public.school_usage_month() - interval '1 month')::date, 'plus', 1940, 120),
+           (${small}, (public.school_usage_month() - interval '1 month')::date, 'escola', 30, 0)`;
+  await sql`SELECT public.school_close_month()`;
+  const pending = await sql`SELECT school_id FROM public.school_invoices
+    WHERE school_id IN (${rede}, ${small}) AND kind = 'monthly' AND status = 'pending'`;
+  assert.deepEqual(new Set(pending.map((invoice) => invoice.school_id)), new Set([rede, small]));
+  await issuePending(sql, asaas);
+  const [withoutCnpj] = await sql`SELECT status, failure_reason, provider_payment_id
+    FROM public.school_invoices WHERE school_id = ${small} AND kind = 'monthly'`;
+  ok(withoutCnpj.status === "pending" && /CNPJ/.test(withoutCnpj.failure_reason) &&
+    withoutCnpj.provider_payment_id === null,
+  "cron mantém a fatura sem CNPJ pendente com o motivo, sem cobrança no gateway");
   const [monthly] = await sql`SELECT status, method, total::float8 AS total, due_date - current_date AS days
     FROM public.school_invoices WHERE school_id = ${rede} AND kind = 'monthly'`;
   ok(monthly.status === "awaiting_payment" && monthly.method === "boleto" && monthly.days === 30, "fatura mensal em boleto com 30 dias");
