@@ -119,6 +119,29 @@ class _RemotoFalso implements RemotoSync {
     };
   }
 
+  /// Grava [quantidade] notas com o mesmo `synced_at` (empate), sem usar
+  /// `_tique()`: simula várias notas confirmadas no mesmo instante, para
+  /// testar a fronteira do lote de paginação.
+  void empatarNotas(int quantidade, DateTime quando, {String prefixo = 'e'}) {
+    final marca = quando.toIso8601String();
+    for (var i = 0; i < quantidade; i++) {
+      final id = '$prefixo-${i.toString().padLeft(4, '0')}';
+      notas[id] = {
+        'id': id,
+        'user_id': _usuario,
+        'subject': 'Física',
+        'title': 'Nota $id',
+        'description': 'Descrição de $id',
+        'error_type': 'calculo',
+        'reviewed': false,
+        'created_at': marca,
+        'updated_at': marca,
+        'deleted_at': null,
+        'synced_at': marca,
+      };
+    }
+  }
+
   void excluirNoServidor(String tabela, String id) {
     final linha = {
       'table_name': tabela,
@@ -140,24 +163,35 @@ class _RemotoFalso implements RemotoSync {
     String usuarioId, {
     List<String>? ids,
     DateTime? desde,
+    String? apos,
     int limite = 200,
   }) async {
     _falharSemRede();
+    bool depoisDoCorte(Map<String, dynamic> n) {
+      if (desde == null) return true;
+      final quando = DateTime.parse(n['synced_at'] as String);
+      if (quando.isAfter(desde)) return true;
+      // Mesmo synced_at do corte: só entra com o desempate por id.
+      return apos != null &&
+          quando.isAtSameMomentAs(desde) &&
+          (n['id'] as String).compareTo(apos) > 0;
+    }
+
     final lista =
         notas.values
             .where((n) => n['user_id'] == usuarioId)
             .where((n) => ids == null || ids.contains(n['id']))
-            .where(
-              (n) =>
-                  desde == null ||
-                  DateTime.parse(n['synced_at'] as String).isAfter(desde),
-            )
+            .where(depoisDoCorte)
             .map((n) => Map<String, dynamic>.from(n))
             .toList()
-          ..sort(
-            (a, b) =>
-                (a['synced_at'] as String).compareTo(b['synced_at'] as String),
-          );
+          ..sort((a, b) {
+            final porData = (a['synced_at'] as String).compareTo(
+              b['synced_at'] as String,
+            );
+            return porData != 0
+                ? porData
+                : (a['id'] as String).compareTo(b['id'] as String);
+          });
     return lista.take(limite).toList();
   }
 
@@ -853,6 +887,74 @@ void main() {
       expect(SincronizacaoCaderno.cortar('curto', 200), 'curto');
     });
 
+    for (final quantidade in [200, 201, 400, 401]) {
+      test(
+        'lote com $quantidade notas no mesmo horário chegam todas',
+        () async {
+          final a = await aparelho('a');
+          remoto.empatarNotas(quantidade, DateTime.utc(2026, 11, 2, 9));
+          await a.sync.sincronizar();
+          expect(await a.dao.listar(_usuario), hasLength(quantidade));
+        },
+      );
+    }
+
+    test('horários distintos acima de um lote chegam em ordem', () async {
+      final a = await aparelho('a');
+      for (var i = 0; i < 250; i++) {
+        remoto.gravarNota({
+          'id': 'h-${i.toString().padLeft(4, '0')}',
+          'user_id': _usuario,
+          'subject': 'Física',
+          'title': 'Nota $i',
+          'description': 'd',
+          'error_type': 'calculo',
+          'reviewed': false,
+          'created_at': DateTime.utc(2026, 11, 2).toIso8601String(),
+          'updated_at': DateTime.utc(2026, 11, 2).toIso8601String(),
+          'deleted_at': null,
+        });
+      }
+      await a.sync.sincronizar();
+      expect(await a.dao.listar(_usuario), hasLength(250));
+    });
+
+    test(
+      'alteração confirmada entre rodadas ainda entra pela margem',
+      () async {
+        final a = await aparelho('a');
+        await a.dao.inserir(nota('Primeira', DateTime(2026, 11, 2, 9)));
+        await a.sync.sincronizar();
+        expect(await a.dao.listar(_usuario), hasLength(1));
+
+        // Escrita concorrente de outro aparelho: a transação começou antes
+        // do cursor salvo e só terminou de gravar synced_at 2s antes dele
+        // (relógio do servidor não é o da chegada). Sem a margem de
+        // releitura (5s), o corte estrito pelo cursor nunca mais buscaria
+        // essa nota.
+        final cursorSalvo = DateTime.parse(
+          (await ArmazemSync(a.banco)
+              .lerEstado(_usuario, SincronizacaoCaderno.chaveCursor))!,
+        );
+        final tardia = cursorSalvo.subtract(const Duration(seconds: 2));
+        remoto.notas['tardia'] = {
+          'id': 'tardia',
+          'user_id': _usuario,
+          'subject': 'Física',
+          'title': 'Tardia',
+          'description': 'd',
+          'error_type': 'calculo',
+          'reviewed': false,
+          'created_at': tardia.toIso8601String(),
+          'updated_at': tardia.toIso8601String(),
+          'deleted_at': null,
+          'synced_at': tardia.toIso8601String(),
+        };
+        await a.sync.sincronizar();
+        expect(await a.dao.listar(_usuario), hasLength(2));
+      },
+    );
+
     test('evento seguinte no debounce não cancela a rodada pedida', () async {
       final a = await aparelho('a');
       await a.dao.inserir(nota('Viva', DateTime(2026, 11, 2, 9)));
@@ -1033,6 +1135,11 @@ void main() {
         {'id': 'n-1', 'title': 'x'},
       ]);
       await remotoReal.buscarNotas(_usuario, desde: DateTime.utc(2026, 11, 2));
+      await remotoReal.buscarNotas(
+        _usuario,
+        desde: DateTime.utc(2026, 11, 2),
+        apos: 'nota-199',
+      );
       await remotoReal.exclusoesDesde(_usuario, DateTime.utc(2026, 11, 1));
 
       final envio = requisicoes.first;
@@ -1044,10 +1151,27 @@ void main() {
       expect(leitura.path, '/rest/v1/error_notes');
       expect(leitura.queryParameters['user_id'], 'eq.$_usuario');
       expect(leitura.queryParameters['synced_at'], startsWith('gt.2026-11-02'));
-      expect(leitura.queryParameters['order'], startsWith('synced_at'));
-      final exclusoes = requisicoes[2].url;
+      // order() desta biblioteca é decrescente por padrão: a paginação exige
+      // ascendente nos dois critérios, senão lê do fim para o início.
+      expect(
+        leitura.queryParameters['order'],
+        'synced_at.asc.nullslast,id.asc.nullslast',
+      );
+      // Com [apos], o filtro simples dá lugar ao par (synced_at, id) por OR.
+      final leituraComApos = requisicoes[2].url;
+      expect(leituraComApos.queryParameters.containsKey('synced_at'), isFalse);
+      expect(
+        leituraComApos.queryParameters['or'],
+        '(synced_at.gt.2026-11-02T00:00:00.000Z,'
+        'and(synced_at.eq.2026-11-02T00:00:00.000Z,id.gt.nota-199))',
+      );
+      final exclusoes = requisicoes[3].url;
       expect(exclusoes.path, '/rest/v1/deleted_records');
       expect(exclusoes.queryParameters['deleted_at'], startsWith('gt.'));
+      expect(
+        exclusoes.queryParameters['order'],
+        'deleted_at.asc.nullslast,record_id.asc.nullslast',
+      );
     });
   });
 }

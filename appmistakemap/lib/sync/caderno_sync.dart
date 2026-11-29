@@ -165,12 +165,18 @@ class SincronizacaoCaderno {
   ) async {
     final salvo = await _estado.lerEstado(usuarioId, chaveCursor);
     var desde = salvo == null ? null : DateTime.parse(salvo).subtract(margem);
+    // Desempate (synced_at, id) dentro desta rodada: evita perder notas
+    // empatadas bem na fronteira de um lote. O cursor salvo entre rodadas
+    // continua só a marca de tempo (compatível com o que já está gravado
+    // nos aparelhos); a margem cobre o reexame da fronteira na próxima.
+    String? apos;
     DateTime? maior = salvo == null ? null : DateTime.parse(salvo);
     final db = await _banco.banco;
     while (true) {
       final pagina = await remoto.buscarNotas(
         usuarioId,
         desde: desde,
+        apos: apos,
         limite: lote,
       );
       if (pagina.isEmpty) break;
@@ -180,12 +186,12 @@ class SincronizacaoCaderno {
         }
         await RegistroErroDao.removerDisciplinasVazias(txn, usuarioId);
       });
-      final ultimo = DateTime.parse(pagina.last['synced_at'] as String);
+      final ultimaLinha = pagina.last;
+      final ultimo = DateTime.parse(ultimaLinha['synced_at'] as String);
       if (maior == null || ultimo.isAfter(maior)) maior = ultimo;
-      if (pagina.length < lote || !ultimo.isAfter(desde ?? DateTime(0))) {
-        break;
-      }
+      if (pagina.length < lote) break;
       desde = ultimo;
+      apos = ultimaLinha['id'] as String;
     }
     if (maior != null) {
       await _estado.gravarEstado(
