@@ -9,7 +9,7 @@ import type postgres from "postgresjs";
 import { PublicError } from "./ai_contract.ts";
 import type { Database } from "./ai_service.ts";
 import { GUARDIAN_CONSENT_VERSION } from "./guardian_consent.ts";
-import { id, type Input, text } from "./platform_contract.ts";
+import { flag, id, type Input, text } from "./platform_contract.ts";
 import { platformOperation } from "./platform_service.ts";
 import {
   birthDate,
@@ -119,6 +119,8 @@ async function context(sql: Database, user: string) {
     const [pending] =
       await tx`SELECT public.my_guardian_consent_pending() AS pending`;
     const children = await tx`SELECT * FROM public.my_guardian_children()`;
+    const [terms] = await tx`SELECT public.current_terms_version() AS version,
+      public.my_terms_accepted() AS accepted`;
     return {
       signup: signup ?? null,
       roles,
@@ -126,6 +128,8 @@ async function context(sql: Database, user: string) {
       guardian_consent_pending: pending?.pending === true,
       children,
       consent_version: GUARDIAN_CONSENT_VERSION,
+      terms_version: terms?.version ?? null,
+      terms_accepted: terms?.accepted === true,
     };
   });
 }
@@ -238,6 +242,22 @@ export async function schoolAdminOperation(
           await tx`SELECT public.create_school(${name}, ${document}) AS id`;
         return { school_id: school.id, role: "owner" };
       });
+    }
+    case "accept_terms": {
+      const version = text(input, "version", 40);
+      if (!flag(input, "accepted")) {
+        throw new PublicError(
+          400,
+          "invalid_consent",
+          "Confirme a leitura e o aceite dos Termos de Uso e da Política de Privacidade.",
+        );
+      }
+      await asUser(
+        sql,
+        user,
+        (tx) => tx`SELECT public.accept_terms(${version})`,
+      );
+      return await context(sql, user);
     }
     case "school_overview":
       return await schoolOverview(sql, user, id(input, "school_id"));

@@ -23,6 +23,8 @@ class TelaQuemEVoce extends StatefulWidget {
     this.onEntrarComConta,
     this.rodape,
     this.hoje,
+    this.termosVersao,
+    this.termosAceitos = false,
   });
 
   final RepositorioEscola repositorio;
@@ -37,6 +39,13 @@ class TelaQuemEVoce extends StatefulWidget {
 
   /// Data de referência para a idade (testes).
   final DateTime? hoje;
+
+  /// Versão vigente dos Termos de Uso/Política de Privacidade (LGPD).
+  /// Exigida de quem cria escola (perfil "dono"); `null` enquanto carrega.
+  final String? termosVersao;
+
+  /// Se esta conta já aceitou a versão vigente dos termos.
+  final bool termosAceitos;
 
   @override
   State<TelaQuemEVoce> createState() => _TelaQuemEVoceState();
@@ -68,7 +77,7 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
     _perfil = perfil;
     _erro = null;
     _semConvite = false;
-    _aceite = false;
+    _aceite = perfil == PerfilCadastro.dono ? widget.termosAceitos : false;
     _codigo.clear();
     _codigoTurma.clear();
   });
@@ -99,6 +108,9 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
         'Confirme o termo do responsável para continuar.',
       PerfilCadastro.dono when _nome.text.trim().length < 2 =>
         'Informe o nome da escola.',
+      PerfilCadastro.dono when !_aceite =>
+        'Confirme a leitura e o aceite dos Termos de Uso e da Política de '
+            'Privacidade para criar a escola.',
       PerfilCadastro.coordenador ||
       PerfilCadastro.ti ||
       PerfilCadastro.financeiro when codigo.isEmpty =>
@@ -145,6 +157,12 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
             'accepted': _aceite,
           });
         case PerfilCadastro.dono:
+          if (!widget.termosAceitos && widget.termosVersao != null) {
+            await repo.executar('accept_terms', {
+              'version': widget.termosVersao,
+              'accepted': _aceite,
+            });
+          }
           await repo.executar('create_school', {
             'name': _nome.text.trim(),
             if (_cnpj.text.trim().isNotEmpty) 'cnpj': _cnpj.text.trim(),
@@ -420,6 +438,40 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
             teclado: TextInputType.number,
             formatos: [FilteringTextInputFormatter.allow(RegExp(r'[0-9./-]'))],
           ),
+          const SizedBox(height: 12),
+          if (widget.termosAceitos)
+            const InfoBar(
+              title: Text('Termos já aceitos nesta conta.'),
+              severity: InfoBarSeverity.success,
+            )
+          else ...[
+            const InfoBar(
+              title: Text(
+                '⚠️ RASCUNHO — texto ainda não aprovado pelo responsável legal',
+              ),
+              content: Text(
+                'Os Termos de Uso e a Política de Privacidade abaixo são um '
+                'rascunho temporário só para validar este mecanismo de '
+                'aceite. O texto definitivo será apresentado para novo '
+                'aceite antes de qualquer uso em produção.',
+              ),
+              severity: InfoBarSeverity.warning,
+            ),
+            const SizedBox(height: 8),
+            PlatformCheck(
+              checked: _aceite,
+              onChanged: widget.termosVersao == null
+                  ? null
+                  : (v) => setState(() => _aceite = v ?? false),
+              content: Text(
+                widget.termosVersao == null
+                    ? 'Carregando os termos vigentes...'
+                    : 'Li e aceito os Termos de Uso e a Política de '
+                          'Privacidade (versão ${widget.termosVersao}, '
+                          'rascunho) para criar esta escola.',
+              ),
+            ),
+          ],
         ];
       case PerfilCadastro.coordenador ||
           PerfilCadastro.ti ||

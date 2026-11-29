@@ -134,6 +134,17 @@ Deno.test("erros do banco viram mensagens públicas", () => {
   assert.equal(databaseError(other), other);
 });
 
+Deno.test("aceite de contrato/LGPD: criar escola sem aceite vira MM412", () => {
+  const recusado = databaseError({
+    code: "MM412",
+    message: "terms_not_accepted",
+  });
+  assert.ok(recusado instanceof PublicError);
+  assert.equal(recusado.status, 403);
+  assert.equal(recusado.code, "terms_not_accepted");
+  assert.match(recusado.publicMessage, /Termos de Uso/);
+});
+
 // ─── Perfil TI ──────────────────────────────────────────────────────────────
 
 Deno.test("school-admin aceita as ações da TI e planilha maior", async () => {

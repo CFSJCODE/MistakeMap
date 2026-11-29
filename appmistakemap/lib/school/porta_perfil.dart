@@ -212,6 +212,8 @@ class _PortaDePerfilState extends State<PortaDePerfil> {
         onConcluido: _concluiuCadastro,
         onEntrarComConta: _entrarComOutraConta,
         rodape: widget.rodapeCadastro,
+        termosVersao: ctx.termosVersao,
+        termosAceitos: ctx.termosAceitos,
       );
     }
     final perfis = ctx.perfis;

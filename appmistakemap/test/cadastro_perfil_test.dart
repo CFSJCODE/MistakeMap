@@ -297,6 +297,132 @@ void main() {
     expect(repo.chamadas, isEmpty);
   });
 
+  group('aceite de contrato/LGPD ao criar escola (dono)', () {
+    testWidgets('sem marcar o aceite, não cria a escola', (tester) async {
+      final repo = _RepoFalso();
+      await _render(
+        tester,
+        TelaQuemEVoce(
+          repositorio: repo,
+          onConcluido: (_) {},
+          termosVersao: 'placeholder-2026-11-29',
+        ),
+      );
+      await _tocar(tester, find.text('Dono da escola'));
+      await _digitar(tester, 'Nome da escola, curso ou equipe', 'Escola Nova');
+      await _tocar(tester, find.text('Continuar'));
+      expect(
+        find.text(
+          'Confirme a leitura e o aceite dos Termos de Uso e da Política de '
+          'Privacidade para criar a escola.',
+        ),
+        findsOneWidget,
+      );
+      expect(repo.chamadas, isEmpty);
+    });
+
+    testWidgets(
+      'marcando o aceite, registra a versão vigente antes de criar a escola',
+      (tester) async {
+        final repo = _RepoFalso();
+        await _render(
+          tester,
+          TelaQuemEVoce(
+            repositorio: repo,
+            onConcluido: (_) {},
+            termosVersao: 'placeholder-2026-11-29',
+          ),
+        );
+        await _tocar(tester, find.text('Dono da escola'));
+        await _digitar(
+          tester,
+          'Nome da escola, curso ou equipe',
+          'Escola Nova',
+        );
+        await _tocar(tester, find.byType(Checkbox));
+        await _tocar(tester, find.text('Continuar'));
+        expect(repo.chamadas.map((c) => c.$1), [
+          'accept_terms',
+          'create_school',
+          'save_profile',
+        ]);
+        expect(repo.chamadas.first.$2, {
+          'version': 'placeholder-2026-11-29',
+          'accepted': true,
+        });
+      },
+    );
+
+    testWidgets(
+      'quem já aceitou a versão vigente não registra aceite de novo',
+      (tester) async {
+        final repo = _RepoFalso();
+        await _render(
+          tester,
+          TelaQuemEVoce(
+            repositorio: repo,
+            onConcluido: (_) {},
+            termosVersao: 'placeholder-2026-11-29',
+            termosAceitos: true,
+          ),
+        );
+        await _tocar(tester, find.text('Dono da escola'));
+        await _digitar(
+          tester,
+          'Nome da escola, curso ou equipe',
+          'Escola Nova',
+        );
+        expect(find.text('Termos já aceitos nesta conta.'), findsOneWidget);
+        await _tocar(tester, find.text('Continuar'));
+        expect(repo.chamadas.map((c) => c.$1), [
+          'create_school',
+          'save_profile',
+        ]);
+      },
+    );
+
+    testWidgets(
+      'troca da versão vigente exige novo aceite de quem já tinha aceitado',
+      (tester) async {
+        // O servidor já devolveu a versão nova (terms_accepted=false para
+        // ela), mesmo que esta conta tenha aceitado uma versão anterior.
+        final repo = _RepoFalso();
+        await _render(
+          tester,
+          TelaQuemEVoce(
+            repositorio: repo,
+            onConcluido: (_) {},
+            termosVersao: 'placeholder-2026-12-10',
+            termosAceitos: false,
+          ),
+        );
+        await _tocar(tester, find.text('Dono da escola'));
+        await _digitar(
+          tester,
+          'Nome da escola, curso ou equipe',
+          'Escola Nova',
+        );
+        await _tocar(tester, find.text('Continuar'));
+        expect(
+          find.text(
+            'Confirme a leitura e o aceite dos Termos de Uso e da Política de '
+            'Privacidade para criar a escola.',
+          ),
+          findsOneWidget,
+        );
+        expect(repo.chamadas, isEmpty);
+        await _tocar(tester, find.byType(Checkbox));
+        await _tocar(tester, find.text('Continuar'));
+        expect(repo.chamadas.map((c) => c.$1), [
+          'accept_terms',
+          'create_school',
+          'save_profile',
+        ]);
+        expect(repo.chamadas.first.$2['version'], 'placeholder-2026-12-10');
+      },
+    );
+  });
+
   testWidgets('porta: conta nova vê o cadastro antes do app', (tester) async {
     await _render(
       tester,
