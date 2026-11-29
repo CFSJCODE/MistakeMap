@@ -19,6 +19,17 @@ sed 's/^create extension if not exists "pgcrypto" with schema extensions;//I' \
   "$mig/20260901163259_create_initial_schema.sql" | run
 # No Supabase, as tabelas de public nascem com grant para authenticated.
 run -c "grant select, insert, update, delete on all tables in schema public to authenticated"
+run <<'SQL'
+create table public.attempt_analyses (
+  attempt_id uuid primary key references public.attempts(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  subject_id uuid not null references public.subjects(id) on delete cascade,
+  analysis jsonb not null default '{}'
+);
+alter table public.attempt_analyses enable row level security;
+revoke all on public.attempt_analyses from anon,authenticated;
+SQL
+run -c "insert into public.error_types(name) values ('calculo'),('conceito'),('sinal'),('interpretacao'),('procedimento'),('unidade'),('outro') on conflict do nothing"
 run -f "$mig/20261102003100_catalog_exercises.sql"
 run -f "$mig/20261106020000_learning_platform_commercial.sql"
 run -f "$mig/20261111050000_schools_and_roles.sql"
