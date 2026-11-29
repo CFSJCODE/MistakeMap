@@ -194,14 +194,27 @@ class RemotoSupabase implements RemotoSync {
     String usuarioId, {
     List<String>? ids,
     DateTime? desde,
+    String? apos,
     int limite = 200,
   }) async {
     var consulta = client.from('error_notes').select().eq('user_id', usuarioId);
     if (ids != null) consulta = consulta.inFilter('id', ids);
     if (desde != null) {
-      consulta = consulta.gt('synced_at', desde.toUtc().toIso8601String());
+      final marca = desde.toUtc().toIso8601String();
+      // Com [apos], o corte é o par (synced_at, id): sem ele, perderia ou
+      // repetiria notas empatadas bem na fronteira de um lote.
+      consulta = apos == null
+          ? consulta.gt('synced_at', marca)
+          : consulta.or(
+              'synced_at.gt.$marca,and(synced_at.eq.$marca,id.gt.$apos)',
+            );
     }
-    return await consulta.order('synced_at').limit(limite);
+    // order() desta biblioteca é decrescente por padrão: ascending: true é
+    // obrigatório aqui, senão a paginação lê do fim para o início.
+    return await consulta
+        .order('synced_at', ascending: true)
+        .order('id', ascending: true)
+        .limit(limite);
   }
 
   @override
@@ -213,7 +226,8 @@ class RemotoSupabase implements RemotoSync {
       .select('table_name, record_id, deleted_at')
       .eq('user_id', usuarioId)
       .gt('deleted_at', desde.toUtc().toIso8601String())
-      .order('deleted_at')
+      .order('deleted_at', ascending: true)
+      .order('record_id', ascending: true)
       .limit(1000);
 
   @override

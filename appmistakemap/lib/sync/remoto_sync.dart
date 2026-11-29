@@ -52,11 +52,15 @@ abstract class RemotoSync {
 
   /// Notas do caderno do usuário, incluindo tombstones (`deleted_at`). Com
   /// [ids], só essas; com [desde], só as gravadas no servidor depois disso
-  /// (`synced_at`), em ordem crescente.
+  /// (`synced_at`). Com [apos] junto de [desde], só as gravadas depois do
+  /// par (`synced_at`, `id`) -- desempate estável quando várias notas têm
+  /// o mesmo `synced_at` bem na fronteira de um lote, para não pular nem
+  /// repetir nenhuma. Sempre em ordem crescente de (`synced_at`, `id`).
   Future<List<Map<String, dynamic>>> buscarNotas(
     String usuarioId, {
     List<String>? ids,
     DateTime? desde,
+    String? apos,
     int limite = 200,
   });
 
