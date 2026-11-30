@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../platform/platform_forms.dart' show PlatformCheck;
 import '../layout/adaptativo.dart';
 import '../theme/aparencia_dialogo.dart';
+import '../theme/componentes.dart';
 import '../theme/design_tokens.dart';
 import '../theme/esqueleto.dart';
 import '../theme/glass_surface.dart';
@@ -15,6 +16,15 @@ import 'perfil_modelos.dart';
 // Primeira tela depois de criar a conta. A escolha define o que o app pede em
 // seguida. Professor da escola, coordenação e TI só ganham o papel com
 // convite: quem confere é o servidor (school-admin + trigger do banco).
+
+// Avisos do topo do cartão enquanto o documento não está na tela. Saem
+// sozinhos quando ele chega.
+const _aguardeTermos =
+    'Aguarde os Termos de Uso e a Política de Privacidade carregarem para '
+    'continuar.';
+const _termosSemCarga =
+    'Os Termos de Uso e a Política de Privacidade ainda não foram carregados. '
+    'Toque em "Tentar novamente".';
 
 /// Termos de Uso e Política de Privacidade em vigor, como o servidor devolve
 /// em `terms_document`. O texto mostrado é o da versão que a pessoa aceita.
@@ -127,13 +137,15 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
         );
       } else {
         erro =
-            'Os Termos de Uso não estão disponíveis agora. Tente de novo em '
-            'instantes.';
+            'Os Termos de Uso e a Política de Privacidade não estão '
+            'disponíveis agora. Tente novamente em instantes.';
       }
     } on FalhaEscola catch (falha) {
       erro = falha.mensagem;
     } catch (_) {
-      erro = 'Não foi possível carregar os Termos de Uso. Tente de novo.';
+      erro =
+          'Não foi possível carregar os Termos de Uso e a Política de '
+          'Privacidade. Tente novamente.';
     }
     if (!mounted) return;
     setState(() {
@@ -143,6 +155,12 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
       // (ou leitura que falhou) pede a marcação de novo.
       if (termos?.versao != _termos?.versao) _aceite = false;
       _termos = termos;
+      // O aviso de "ainda não carregou" deixa de valer com o documento na
+      // tela.
+      if (termos != null &&
+          (_erro == _aguardeTermos || _erro == _termosSemCarga)) {
+        _erro = null;
+      }
     });
   }
 
@@ -150,9 +168,7 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
   String? _faltaNosTermos(String para) {
     final termos = _termos;
     if (termos == null) {
-      return _carregandoTermos
-          ? 'Aguarde os Termos de Uso carregarem para continuar.'
-          : 'Carregue os Termos de Uso para continuar.';
+      return _carregandoTermos ? _aguardeTermos : _termosSemCarga;
     }
     if (termos.aceitos || _aceite) return null;
     return 'Confirme a leitura e o aceite dos Termos de Uso e da Política de '
@@ -195,18 +211,7 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
             // O título rola junto com o texto: no `title` do diálogo ele fica
             // fixo e, com a fonte ampliada numa tela estreita, toma a altura
             // toda.
-            Semantics(
-              header: true,
-              child: Text(
-                termos.titulo,
-                style: Tipo.tituloSecao.copyWith(
-                  color: MistakeMapDesign.primary,
-                ),
-              ),
-            ),
-            const SizedBox(height: Espaco.xxs),
-            Text('Versão ${termos.versao}', style: Tipo.secundario),
-            const SizedBox(height: Espaco.sm),
+            SecaoTitulo(termos.titulo, descricao: 'Versão ${termos.versao}'),
             SelectableText(termos.conteudo, style: Tipo.corpo),
           ],
         ),
@@ -326,11 +331,10 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
       widget.onConcluido(ContextoPerfil.deJson(resposta));
     } on FalhaEscola catch (falha) {
       if (mounted) setState(() => _erro = falha.mensagem);
-      // O aceite pode ter sido recusado porque a versão em vigor mudou:
-      // relê o documento, e a versão nova pede a marcação de novo.
-      if (mounted && _criaEscola && !(_termos?.aceitos ?? false)) {
-        await _carregarTermos();
-      }
+      // A recusa pode vir de uma versão publicada depois que o documento
+      // foi lido, mesmo com aceite já registrado: relê sempre, e a versão
+      // nova volta a pedir a marcação.
+      if (mounted && _criaEscola) await _carregarTermos();
     } catch (_) {
       if (mounted) {
         setState(() => _erro = 'Não foi possível concluir. Tente de novo.');
@@ -611,13 +615,13 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
       if (erro != null) {
         return [
           AvisoEscola(erro),
-          BotaoEscola('Tentar de novo', onPressed: _carregarTermos),
+          BotaoEscola('Tentar novamente', onPressed: _carregarTermos),
           const SizedBox(height: Espaco.sm),
         ];
       }
       return const [
         Esqueleto(
-          rotulo: 'Carregando os Termos de Uso',
+          rotulo: 'Carregando os Termos de Uso e a Política de Privacidade',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: Espaco.xs,

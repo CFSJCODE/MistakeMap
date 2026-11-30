@@ -29,6 +29,11 @@ const _termosTrocados =
     'Os Termos de Uso e a Política de Privacidade foram atualizados. Leia a '
     'nova versão e confirme de novo.';
 
+const _semAceite =
+    'Para criar uma escola, você precisa aceitar os Termos de Uso e a Política '
+    'de Privacidade. Leia os termos e marque a caixa de aceite antes de '
+    'continuar.';
+
 class _RepoFalso implements RepositorioEscola {
   _RepoFalso({
     this.ctx = const ContextoPerfil(),
@@ -75,6 +80,10 @@ class _RepoFalso implements RepositorioEscola {
         }
         termos = {...termos, 'accepted': true};
         return {'version': dados['version'], 'accepted': true};
+      case 'create_school' || 'start_free_teacher':
+        // Como o banco: sem aceite da versão em vigor, não cria.
+        if (termos['accepted'] != true) throw const FalhaEscola(_semAceite);
+        return {};
       case 'save_profile':
         return {
           'signup': {
@@ -352,7 +361,9 @@ void main() {
     final aceite = find.textContaining('Li e aceito os Termos de Uso');
     // O rótulo do esqueleto entra no mesmo nó do leitor de tela que o texto do
     // cartão, por isso a busca é por trecho.
-    final carregando = RegExp('Carregando os Termos de Uso');
+    final carregando = RegExp(
+      'Carregando os Termos de Uso e a Política de Privacidade',
+    );
     final longo = [
       for (var i = 1; i <= 120; i++) 'Cláusula $i. Texto da cláusula $i.',
     ].join('\n\n');
@@ -481,7 +492,7 @@ void main() {
     });
 
     testWidgets(
-      'sem conseguir ler os termos: avisa, deixa tentar de novo e não cria nada',
+      'sem conseguir ler os termos: avisa, deixa tentar novamente e não cria nada',
       (tester) async {
         const semRede =
             'Não foi possível falar com o servidor. Confira a conexão.';
@@ -494,15 +505,17 @@ void main() {
         await _digitar(tester, nomeEscola, 'Escola Nova');
         await _tocar(tester, find.text('Continuar'));
         expect(
-          find.text('Carregue os Termos de Uso para continuar.'),
+          find.textContaining('ainda não foram carregados'),
           findsOneWidget,
         );
         expect(repo.acoes, isEmpty);
 
         falhas.clear();
-        await _tocar(tester, find.text('Tentar de novo'));
+        await _tocar(tester, find.text('Tentar novamente'));
         expect(find.text(semRede), findsNothing);
         expect(find.text('Versão 2026-11'), findsOneWidget);
+        // Com o documento na tela, o aviso de que ele não carregou some.
+        expect(find.textContaining('ainda não foram carregados'), findsNothing);
         await _tocar(tester, aceite);
         await _tocar(tester, find.text('Continuar'));
         expect(repo.acoes, ['accept_terms', 'create_school', 'save_profile']);
@@ -548,6 +561,45 @@ void main() {
     );
 
     testWidgets(
+      'versão trocada depois de um aceite já registrado volta a pedir o aceite',
+      (tester) async {
+        final repo = await abrirDono(
+          tester,
+          repo: _RepoFalso(termos: {..._termosV1, 'accepted': true}),
+        );
+        expect(aceite, findsNothing);
+        await _digitar(tester, nomeEscola, 'Escola Nova');
+        // Outra versão entra em vigor com a tela aberta.
+        repo.termos = const {
+          'version': '2026-12',
+          'title': 'Termos de Uso e Política de Privacidade',
+          'content': 'Cláusula 1. Texto revisado.',
+          'accepted': false,
+        };
+        await _tocar(tester, find.text('Continuar'));
+        // O servidor recusa a criação; a tela relê e mostra a caixa de novo.
+        expect(find.text(_semAceite), findsOneWidget);
+        expect(repo.acoes, ['create_school']);
+        expect(find.text('Versão 2026-12'), findsOneWidget);
+        expect(
+          find.textContaining('Você já aceitou esta versão'),
+          findsNothing,
+        );
+        expect(tester.widget<Checkbox>(find.byType(Checkbox)).checked, isFalse);
+
+        await _tocar(tester, aceite);
+        await _tocar(tester, find.text('Continuar'));
+        expect(repo.acoes, [
+          'create_school',
+          'accept_terms',
+          'create_school',
+          'save_profile',
+        ]);
+        expect(aceiteEnviado(repo)['version'], '2026-12');
+      },
+    );
+
+    testWidgets(
       'enquanto os termos carregam, mostra o esqueleto e não deixa continuar',
       (tester) async {
         // Com "reduzir movimento" o esqueleto fica parado (e o teste assenta).
@@ -567,7 +619,10 @@ void main() {
         await _digitar(tester, nomeEscola, 'Escola Nova');
         await _tocar(tester, find.text('Continuar'));
         expect(
-          find.text('Aguarde os Termos de Uso carregarem para continuar.'),
+          find.text(
+            'Aguarde os Termos de Uso e a Política de Privacidade carregarem '
+            'para continuar.',
+          ),
           findsOneWidget,
         );
         expect(repo.acoes, isEmpty);
@@ -576,6 +631,7 @@ void main() {
         await _settle(tester);
         expect(find.bySemanticsLabel(carregando), findsNothing);
         expect(find.text('Versão 2026-11'), findsOneWidget);
+        expect(find.textContaining('Aguarde os Termos de Uso'), findsNothing);
       },
     );
 
