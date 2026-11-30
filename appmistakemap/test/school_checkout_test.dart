@@ -323,8 +323,14 @@ void main() {
 
     await tester.pumpWidget(_app(billing));
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.drag(find.byType(PageView), const Offset(320, 0));
-    await tester.pump(const Duration(milliseconds: 900));
+    // A escolha vira lista se a fonte do ambiente não couber no carrossel.
+    // O teste deve exercitar a seleção nas duas apresentações.
+    if (find.byKey(const Key('checkout-plan-list')).evaluate().isNotEmpty) {
+      await _tap(tester, const Key('checkout-plan-gratis'));
+    } else {
+      await tester.drag(find.byType(PageView), const Offset(320, 0));
+      await tester.pump(const Duration(milliseconds: 900));
+    }
     expect(find.text('Escolher Grátis'), findsOneWidget);
 
     await _tap(tester, const Key('checkout-choose'));
