@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../school/escola_ui.dart' show AvisoEscola;
 import '../theme/control_styles.dart';
+import '../theme/estado_vazio.dart';
 import 'platform_repository.dart';
 
 class PlatformField {
@@ -185,12 +187,7 @@ class _PlatformFormDialogState extends State<PlatformFormDialog> {
                       }),
               ),
             ),
-          if (_error != null)
-            InfoBar(
-              title: const Text('Confira os dados'),
-              content: Text(_error!),
-              severity: InfoBarSeverity.warning,
-            ),
+          if (_error != null) AvisoEscola(_error!),
         ],
       ),
     ),
@@ -281,7 +278,7 @@ class _PlatformExportDialogState extends State<PlatformExportDialog> {
             const Text(
               'Última página deste conjunto. Selecione os outros conjuntos para completar sua exportação.',
             ),
-          if (_error != null) Text(_error!),
+          if (_error != null) AvisoEscola(_error!),
         ],
       ),
     ),
@@ -415,7 +412,7 @@ class _PlatformWeekDialogState extends State<PlatformWeekDialog> {
                   'Pausa preservada. Ela não conta como um dia estudado.',
                 ),
             ],
-            if (_error != null) Text(_error!),
+            if (_error != null) AvisoEscola(_error!),
           ],
         ),
       ),
@@ -496,8 +493,9 @@ class _PlatformAssignmentDialogState extends State<PlatformAssignmentDialog> {
           const Text('Selecione as questões que os estudantes receberão.'),
           const SizedBox(height: 8),
           if (widget.catalog.isEmpty)
-            const Text(
+            const EstadoVazio(
               'Nenhuma questão encontrada. Volte à Biblioteca e ajuste a busca.',
+              icone: WindowsIcons.search,
             ),
           for (final item in widget.catalog)
             Padding(
@@ -518,12 +516,7 @@ class _PlatformAssignmentDialogState extends State<PlatformAssignmentDialog> {
                       }),
               ),
             ),
-          if (_error != null)
-            InfoBar(
-              title: const Text('Confira a lista'),
-              content: Text(_error!),
-              severity: InfoBarSeverity.warning,
-            ),
+          if (_error != null) AvisoEscola(_error!),
         ],
       ),
     ),
