@@ -15,6 +15,7 @@ import '../reports/school_reports.dart';
 import '../reports/school_reports_page.dart';
 import '../theme/aparencia_dialogo.dart';
 import '../theme/design_tokens.dart';
+import '../theme/formatters.dart' show formatThousands;
 import '../theme/glass_surface.dart';
 import 'escola_repositorio.dart';
 import 'escola_ui.dart';
@@ -442,7 +443,7 @@ class _TelaPainelEscolaState extends State<TelaPainelEscola> {
       final quando = monthLabel(mesPassado);
       final dif = atual - (antes ?? 0);
       if (dif == 0) return 'Igual a $quando';
-      return '${dif > 0 ? '+' : '−'}${formatInt(dif.abs())} desde $quando';
+      return '${dif > 0 ? '+' : '−'}${formatThousands(dif.abs())} desde $quando';
     }
 
     final notaFinanceira = (fin?.sample ?? false)
@@ -451,7 +452,7 @@ class _TelaPainelEscolaState extends State<TelaPainelEscola> {
     const semValor = '—';
     final ativos = (
       rotulo: 'Alunos ativos no mês',
-      valor: ped == null ? semValor : formatInt(mes?.activeStudents ?? 0),
+      valor: ped == null ? semValor : formatThousands(mes?.activeStudents ?? 0),
       icone: WindowsIcons.education,
       acento: Acento.aqua,
       nota: ped == null
@@ -460,7 +461,7 @@ class _TelaPainelEscolaState extends State<TelaPainelEscola> {
     );
     final analises = (
       rotulo: 'Análises no mês',
-      valor: ped == null ? semValor : formatInt(mes?.analyses ?? 0),
+      valor: ped == null ? semValor : formatThousands(mes?.analyses ?? 0),
       icone: WindowsIcons.search,
       acento: Acento.violet,
       nota: ped == null
@@ -482,7 +483,7 @@ class _TelaPainelEscolaState extends State<TelaPainelEscola> {
       String? nota,
     }) => (
       rotulo: rotulo,
-      valor: valor == null ? semValor : formatInt(valor),
+      valor: valor == null ? semValor : formatThousands(valor),
       icone: icone,
       acento: acento,
       nota: nota,

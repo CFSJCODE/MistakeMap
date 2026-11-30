@@ -1,3 +1,4 @@
+import '../theme/formatters.dart' show csvCell;
 import 'escola_repositorio.dart';
 import 'perfil_modelos.dart';
 
@@ -347,15 +348,6 @@ const motivosLinha = {
 
 // ─── CSV (ponto e vírgula: abre direto no Excel em português) ────────────────
 
-/// Célula de CSV. Texto que começa com = + - @ (ou tabulação) vira texto
-/// com apóstrofo, para nome vindo do cadastro não virar fórmula no Excel.
-String celulaCsv(String valor) {
-  final v = RegExp(r'^[=+\-@\t\r]').hasMatch(valor) ? "'$valor" : valor;
-  return v.contains(';') || v.contains('"') || v.contains('\n')
-      ? '"${v.replaceAll('"', '""')}"'
-      : v;
-}
-
 String _iso(DateTime? d) => d == null
     ? ''
     : '${d.year}-${d.month.toString().padLeft(2, '0')}-'
@@ -364,7 +356,7 @@ String _iso(DateTime? d) => d == null
           '${d.minute.toString().padLeft(2, '0')}';
 
 String _csv(List<List<String>> linhas) =>
-    linhas.map((l) => l.map(celulaCsv).join(';')).join('\n');
+    linhas.map((l) => l.map(csvCell).join(';')).join('\n');
 
 String pessoasCsv(List<PessoaTi> pessoas) => _csv([
   ['email', 'nome', 'papeis', 'situacao', 'entrou_em', 'ultimo_acesso'],

@@ -1,13 +1,8 @@
 import 'package:fluent_ui/fluent_ui.dart';
 
 import '../theme/design_tokens.dart';
+import '../theme/formatters.dart' show formatThousands;
 import 'free_plan.dart';
-
-/// Inteiro arredondado com separador de milhar: 12345 → "12.345".
-String formatarMilhar(num value) => value.round().toString().replaceAllMapped(
-  RegExp(r'(\d)(?=(\d{3})+$)'),
-  (match) => '${match[1]}.',
-);
 
 /// Quotas are compared with calls observed by the app, not project-wide billing.
 class ModelQuotaCard extends StatelessWidget {
@@ -152,10 +147,10 @@ class ModelQuotaCard extends StatelessWidget {
         : '${(ratio * 100).toStringAsFixed(used == 0 || ratio >= 0.01 ? 0 : 1).replaceAll('.', ',')}% da cota${partial ? ' · parcial' : ''}';
     final balance = used == null || partial
         ? 'Saldo indisponível'
-        : '${formatarMilhar(remaining!)} restantes';
+        : '${formatThousands(remaining!)} restantes';
     return Semantics(
       label:
-          '$label. ${used == null ? 'Uso indisponível' : '${formatarMilhar(used)} usados'}. Limite ${formatarMilhar(limit)}. $balance${partial ? '. Contagem parcial' : ''}.',
+          '$label. ${used == null ? 'Uso indisponível' : '${formatThousands(used)} usados'}. Limite ${formatThousands(limit)}. $balance${partial ? '. Contagem parcial' : ''}.',
       child: ExcludeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -174,11 +169,11 @@ class ModelQuotaCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  used == null ? '—' : formatarMilhar(used),
+                  used == null ? '—' : formatThousands(used),
                   style: Tipo.numero.copyWith(color: color),
                 ),
                 Text(
-                  '/ ${formatarMilhar(limit)}',
+                  '/ ${formatThousands(limit)}',
                   style: Tipo.secundario.copyWith(
                     color: MistakeMapDesign.content,
                   ),

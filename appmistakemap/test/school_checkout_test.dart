@@ -210,6 +210,7 @@ void main() {
     expect(find.text('PAGO'), findsOneWidget);
     expect(find.text('Recibo pronto'), findsOneWidget);
     expect(find.text('MM-2026-ABCDEF12'), findsOneWidget);
+    expect(find.text('1.800'), findsOneWidget);
   });
 
   testWidgets('Cartão aprovado vai direto para a maquininha', (tester) async {
