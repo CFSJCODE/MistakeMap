@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../theme/botao_redondo.dart';
 import '../theme/design_tokens.dart';
 import '../theme/esqueleto.dart';
+import '../theme/estado_vazio.dart';
 import '../theme/glass_surface.dart';
 import '../theme/motion.dart';
 import 'escola_repositorio.dart';
@@ -581,7 +582,10 @@ class _TelaPessoasTiState extends State<TelaPessoasTi> {
             titulo: lista.length == 1 ? '1 pessoa' : '${lista.length} pessoas',
             children: [
               if (lista.isEmpty)
-                const Text('Ninguém com esses filtros.')
+                const EstadoVazio(
+                  'Ninguém com esses filtros.',
+                  icone: WindowsIcons.search,
+                )
               else
                 for (final p in lista) _linha(p),
             ],
@@ -718,7 +722,7 @@ class _TelaPessoasTiState extends State<TelaPessoasTi> {
                   if (sessoes != null) ...[
                     const SizedBox(height: 12),
                     if (sessoes.isEmpty)
-                      const Text('Nenhum aparelho conectado agora.')
+                      const EstadoVazio('Nenhum aparelho conectado agora.')
                     else
                       for (final s in sessoes)
                         Padding(
@@ -1014,7 +1018,7 @@ class _TelaAuditoriaTiState extends State<TelaAuditoriaTi> {
             'redefinições de senha. O registro não pode ser editado.',
         children: [
           if (_registros.isEmpty && !_carregando)
-            const Text('Nada registrado ainda.'),
+            const EstadoVazio('Nada registrado ainda.'),
           for (final r in _registros)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),

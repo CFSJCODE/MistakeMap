@@ -176,7 +176,7 @@ void main() {
       expect(repo.generated, 1);
       expect(find.text('Funções do 1º grau'), findsOneWidget);
       expect(find.text('Onde você costuma errar'), findsOneWidget);
-      expect(find.text('Baseado em 4 exercício(s) seus.'), findsOneWidget);
+      expect(find.text('Baseado em 4 exercícios seus.'), findsOneWidget);
     });
 
     testWidgets('sem matérias explica como começar', (tester) async {

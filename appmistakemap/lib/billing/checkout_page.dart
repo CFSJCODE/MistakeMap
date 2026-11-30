@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../theme/design_tokens.dart';
 import '../theme/glass_surface.dart';
 import 'checkout_models.dart';
+import 'plan_card_look.dart';
 
 /// Assinatura da escola, do plano ao recibo (protótipo "Checkout
 /// MistakeMap"): escolha do plano em carrossel 3D, confirmação, Pix, boleto
@@ -319,12 +320,15 @@ TextStyle get _display => TextStyle(
   fontWeight: FontWeight.w700,
   letterSpacing: -.3,
 );
-TextStyle get _sub => TextStyle(color: MistakeMapDesign.steel, height: 1.45);
+// Estes dois ficam direto sobre o fundo Aurora, sem superfície por baixo: com
+// steel o contraste caía a 4,4:1 no claro e 3,9:1 no escuro; slate passa de
+// 6:1 nos dois.
+TextStyle get _sub => TextStyle(color: MistakeMapDesign.slate, height: 1.45);
 TextStyle get _eyebrow => TextStyle(
   fontSize: 11,
   letterSpacing: .9,
   fontWeight: FontWeight.w600,
-  color: MistakeMapDesign.steel,
+  color: MistakeMapDesign.slate,
 );
 TextStyle get _mono => TextStyle(
   fontFamily: 'monospace',
@@ -347,72 +351,17 @@ List<BoxShadow> get _cardShadow => [
   ),
 ];
 
-/// Tinta do texto de apoio num cartão de plano: a do cartão quando ele é
-/// colorido (branco no Plus; escuro no Escola, no tema escuro), senão
-/// [padrao].
-Color _tintaApoio(Color ink, Color padrao) =>
-    ink == MistakeMapDesign.white ||
-        (MistakeMapDesign.escuro && ink == MistakeMapDesign.onAccent)
-    ? ink
-    : padrao;
-
 Duration _d(BuildContext context, int ms) =>
     MediaQuery.disableAnimationsOf(context)
     ? Duration.zero
     : Duration(milliseconds: ms);
 
-/// Visual de cada plano: gradiente do cartão e cor da tinta.
-({LinearGradient fill, Color ink, bool bordered}) _planLook(String id) =>
-    switch (id) {
-      'escola' => (
-        // Claro → aqua → azure: os mesmos acentos Aurora do token central,
-        // em vez de hexadecimais soltos quase idênticos.
-        fill: LinearGradient(
-          begin: const Alignment(-.6, -1),
-          end: const Alignment(.6, 1),
-          colors: [
-            Color.lerp(MistakeMapDesign.white, MistakeMapDesign.aqua, .4)!,
-            MistakeMapDesign.aqua,
-            MistakeMapDesign.azure,
-          ],
-          stops: const [0, .38, 1],
-        ),
-        ink: MistakeMapDesign.onAccent,
-        bordered: false,
-      ),
-      'plus' => (
-        // Claro → violet → um tom entre violet e azure, no lugar dos
-        // hexadecimais soltos quase idênticos aos acentos Aurora.
-        // Violeta um tom mais fundo que o protótipo: texto branco ≥ 4,5:1.
-        fill: LinearGradient(
-          begin: const Alignment(-.6, -1),
-          end: const Alignment(.6, 1),
-          colors: [
-            Color.lerp(MistakeMapDesign.white, MistakeMapDesign.violet, .25)!,
-            MistakeMapDesign.violet,
-            Color.lerp(MistakeMapDesign.violet, MistakeMapDesign.azure, .5)!,
-          ],
-          stops: const [0, .45, 1],
-        ),
-        ink: MistakeMapDesign.white,
-        bordered: false,
-      ),
-      _ => (
-        fill: LinearGradient(
-          begin: const Alignment(-.35, -1),
-          end: const Alignment(.35, 1),
-          colors: [
-            MistakeMapDesign.raised,
-            MistakeMapDesign.escuro
-                ? MistakeMapDesign.well
-                : const Color(0xFFE7ECEE),
-          ],
-          stops: const [0, .7],
-        ),
-        ink: MistakeMapDesign.abyss,
-        bordered: true,
-      ),
-    };
+/// Quanto o texto está ampliado pelo sistema (1 = tamanho padrão).
+double _escalaTexto(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(100) / 100;
+
+/// Abaixo desta largura de conteúdo nem vale medir: os planos viram lista.
+const _larguraMinimaCarrossel = 240.0;
 
 // ─── Peças comuns ───────────────────────────────────────────────────────────
 
@@ -436,8 +385,9 @@ class _StepFrame extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: 44,
+        // Altura mínima do alvo de toque; cresce se o rótulo quebrar linha.
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: Espaco.alvoToque),
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -474,26 +424,36 @@ class _RoundBack extends StatelessWidget {
   Widget build(BuildContext context) => HoverButton(
     onPressed: onPressed,
     semanticLabel: 'Voltar',
-    builder: (context, states) => AnimatedContainer(
-      duration: _d(context, 160),
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: states.contains(WidgetState.hovered)
-            ? MistakeMapDesign.raised
-            : MistakeMapDesign.pelicula(0xB3),
-        border: Border.all(
-          color: states.contains(WidgetState.focused)
-              ? MistakeMapDesign.azureInk
-              : MistakeMapDesign.edge,
-          width: states.contains(WidgetState.focused) ? 2 : 1,
+    // O círculo continua com 40; a área de toque ao redor tem 48.
+    builder: (context, states) => Semantics(
+      button: true,
+      child: SizedBox.square(
+        dimension: Espaco.alvoToque,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: AnimatedContainer(
+            duration: _d(context, 160),
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: states.contains(WidgetState.hovered)
+                  ? MistakeMapDesign.raised
+                  : MistakeMapDesign.pelicula(0xB3),
+              border: Border.all(
+                color: states.contains(WidgetState.focused)
+                    ? MistakeMapDesign.azureInk
+                    : MistakeMapDesign.edge,
+                width: states.contains(WidgetState.focused) ? 2 : 1,
+              ),
+            ),
+            child: Icon(
+              FluentIcons.chevron_left,
+              size: 14,
+              color: MistakeMapDesign.abyss,
+            ),
+          ),
         ),
-      ),
-      child: Icon(
-        FluentIcons.chevron_left,
-        size: 14,
-        color: MistakeMapDesign.abyss,
       ),
     ),
   );
@@ -548,33 +508,50 @@ class _Cta extends StatelessWidget {
                       ? MistakeMapDesign.deep
                       : MistakeMapDesign.hoverFill(fill))
                 : fill;
-            return AnimatedContainer(
-              duration: _d(context, 450),
-              curve: const Cubic(.2, .8, .2, 1),
-              height: 52,
-              width: busy ? 96 : constraints.maxWidth,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(26),
-                border: kind == _CtaKind.ghost
-                    ? Border.all(color: MistakeMapDesign.edge)
-                    : states.contains(WidgetState.focused)
-                    ? Border.all(color: MistakeMapDesign.azureInk, width: 2)
-                    : null,
+            final focused = states.contains(WidgetState.focused);
+            // O nome vem do semanticLabel; o texto desenhado não é lido de
+            // novo.
+            return Semantics(
+              button: true,
+              child: ExcludeSemantics(
+                child: AnimatedContainer(
+                  duration: _d(context, 450),
+                  curve: const Cubic(.2, .8, .2, 1),
+                  // Altura mínima: com texto ampliado o rótulo quebra em
+                  // duas linhas e o botão cresce, em vez de cortar o valor.
+                  constraints: const BoxConstraints(minHeight: 52),
+                  width: busy ? 96 : constraints.maxWidth,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 8,
+                  ),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(26),
+                    border: focused
+                        ? Border.all(color: MistakeMapDesign.azureInk, width: 2)
+                        : kind == _CtaKind.ghost
+                        ? Border.all(color: MistakeMapDesign.edge)
+                        : null,
+                  ),
+                  child: busy
+                      ? _BusyDots(color: ink)
+                      : Text(
+                          // "R$" não se separa do valor na quebra de linha.
+                          label.replaceAll(r'R$ ', 'R\$\u00A0'),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: enabled ? ink : MistakeMapDesign.disabledInk,
+                            fontSize: 15,
+                            height: 1.2,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                ),
               ),
-              child: busy
-                  ? _BusyDots(color: ink)
-                  : Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: enabled ? ink : MistakeMapDesign.disabledInk,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
             );
           },
         ),
@@ -662,31 +639,42 @@ class _Panel extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row(this.label, this.value, {this.total = false});
+  const _Row(
+    this.label,
+    this.value, {
+    this.total = false,
+    this.control = false,
+  });
 
   final String label;
   final Widget value;
   final bool total;
+
+  /// O valor é um controle largo (quantidade ou segmentos), que não quebra
+  /// linha como um texto.
+  final bool control;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: const BoxConstraints(minHeight: 48),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                color: total ? MistakeMapDesign.abyss : MistakeMapDesign.steel,
-                fontWeight: total ? FontWeight.w600 : FontWeight.w400,
-              ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Largura que sobra depois de descontar o texto ampliado. Quando
+          // o rótulo ficaria espremido ao lado do valor (palavra partida ao
+          // meio), o valor desce para a linha de baixo.
+          final util = constraints.maxWidth / _escalaTexto(context);
+          final stacked = util < (control ? 266 : 200);
+          final name = Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              color: total ? MistakeMapDesign.abyss : MistakeMapDesign.steel,
+              fontWeight: total ? FontWeight.w600 : FontWeight.w400,
             ),
-          ),
-          const SizedBox(width: 10),
-          DefaultTextStyle.merge(
+          );
+          final content = DefaultTextStyle.merge(
             textAlign: TextAlign.right,
             style: TextStyle(
               color: MistakeMapDesign.abyss,
@@ -695,8 +683,36 @@ class _Row extends StatelessWidget {
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
             child: value,
-          ),
-        ],
+          );
+          if (stacked) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                name,
+                const SizedBox(height: 6),
+                Align(alignment: Alignment.centerRight, child: content),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: name),
+              const SizedBox(width: 10),
+              // Um controle fica no tamanho dele; um texto longo quebra
+              // linha sem tomar o lugar do rótulo.
+              if (control)
+                content
+              else
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth * .6,
+                  ),
+                  child: content,
+                ),
+            ],
+          );
+        },
       ),
     ),
   );
@@ -783,25 +799,87 @@ class _PlanCard extends StatelessWidget {
   final CheckoutPlan plan;
   final bool compact;
 
+  /// Tamanho do cartão no carrossel.
+  static const carouselSize = Size(224, 312);
+
+  // Medidas e estilos do cartão inteiro, usados no desenho e em [heightFor].
+  static const _padding = 18.0;
+  static const _gap = 10.0;
+  static const _featureGap = 5.0;
+  static const _bulletWidth = 11.0; // ponto de 5 + margem de 6
+  static const _markWidth = 46.0;
+  static const _markHeight = _markWidth * 34 / 46;
+  static const _brand = 'MISTAKEMAP';
+  static const _nameStyle = TextStyle(
+    fontSize: 22,
+    fontWeight: FontWeight.w700,
+  );
+  static const _featureStyle = TextStyle(fontSize: 12);
+  static const _priceStyle = TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+  );
+  static const _noteStyle = TextStyle(
+    fontSize: 11.5,
+    fontWeight: FontWeight.w500,
+  );
+  static const _brandStyle = TextStyle(
+    fontSize: 11,
+    letterSpacing: .7,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// Altura que o cartão inteiro pede nesta largura, com a fonte e a escala
+  /// de texto do contexto. O carrossel só entra quando todos os planos cabem
+  /// em [carouselSize]; senão os benefícios seriam cortados.
+  static double heightFor(
+    BuildContext context,
+    CheckoutPlan plan,
+    double width,
+  ) {
+    final base = DefaultTextStyle.of(context).style;
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    double text(String value, TextStyle style, double maxWidth) {
+      final painter = TextPainter(
+        text: TextSpan(text: value, style: base.merge(style)),
+        textDirection: direction,
+        textScaler: scaler,
+      )..layout(maxWidth: math.max(0, maxWidth));
+      final height = painter.height;
+      painter.dispose();
+      return height;
+    }
+
+    final inner = width - 2 * _padding;
+    var height = 2 * _padding + text(plan.name, _nameStyle, inner) + _gap;
+    for (final feature in plan.features) {
+      height +=
+          text(feature, _featureStyle, inner - _bulletWidth) + _featureGap;
+    }
+    return height +
+        text(plan.priceLabel, _priceStyle, inner) +
+        text(plan.priceNote, _noteStyle, inner) +
+        _gap +
+        math.max(_markHeight, text(_brand, _brandStyle, inner - _markWidth));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final look = _planLook(plan.id);
+    final look = PlanCardLook.of(plan.id);
     final ink = look.ink;
     final brand = Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(
           child: Text(
-            'MISTAKEMAP',
-            style: TextStyle(
-              color: ink.withValues(alpha: .9),
-              fontSize: 11,
-              letterSpacing: .7,
-              fontWeight: FontWeight.w600,
+            _brand,
+            style: _brandStyle.copyWith(
+              color: ink.withValues(alpha: PlanCardLook.brandOpacity),
             ),
           ),
         ),
-        _MapMark(color: ink),
+        _MapMark(color: ink, width: _markWidth),
       ],
     );
     return Container(
@@ -811,19 +889,15 @@ class _PlanCard extends StatelessWidget {
         border: look.bordered ? Border.all(color: MistakeMapDesign.edge) : null,
         boxShadow: _cardShadow,
       ),
-      // Brilho a 135° por baixo do texto, para não lavar a tinta.
+      // Brilho a 135° por baixo do texto. As tintas do cartão já contam com
+      // ele (ver PlanCardLook).
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(compact ? 18 : 22),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0x8CFFFFFF), Color(0x00FFFFFF)],
-            stops: [0, .45],
-          ),
+          gradient: look.gloss,
         ),
         child: Padding(
-          padding: EdgeInsets.all(compact ? 14 : 18),
+          padding: EdgeInsets.all(compact ? 14 : _padding),
           child: compact
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -837,23 +911,19 @@ class _PlanCard extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+                    const SizedBox(height: Espaco.xs),
                     brand,
                   ],
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      plan.name,
-                      style: TextStyle(
-                        color: ink,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
+                    Text(plan.name, style: _nameStyle.copyWith(color: ink)),
+                    const SizedBox(height: _gap),
                     Expanded(
-                      // Fontes maiores (acessibilidade) cortam a lista, não o preço.
+                      // Rede de segurança: quem decide se o cartão comporta
+                      // o texto é heightFor; se algo ainda passar, corta a
+                      // lista, não o preço.
                       child: ClipRect(
                         child: OverflowBox(
                           alignment: Alignment.topLeft,
@@ -863,7 +933,9 @@ class _PlanCard extends StatelessWidget {
                             children: [
                               for (final feature in plan.features)
                                 Padding(
-                                  padding: const EdgeInsets.only(bottom: 5),
+                                  padding: const EdgeInsets.only(
+                                    bottom: _featureGap,
+                                  ),
                                   child: Row(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
@@ -883,12 +955,8 @@ class _PlanCard extends StatelessWidget {
                                       Expanded(
                                         child: Text(
                                           feature,
-                                          style: TextStyle(
-                                            color: _tintaApoio(
-                                              ink,
-                                              MistakeMapDesign.deep,
-                                            ),
-                                            fontSize: 12,
+                                          style: _featureStyle.copyWith(
+                                            color: look.support,
                                           ),
                                         ),
                                       ),
@@ -902,21 +970,13 @@ class _PlanCard extends StatelessWidget {
                     ),
                     Text(
                       plan.priceLabel,
-                      style: TextStyle(
-                        color: ink,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: _priceStyle.copyWith(color: ink),
                     ),
                     Text(
                       plan.priceNote,
-                      style: TextStyle(
-                        color: _tintaApoio(ink, MistakeMapDesign.slate),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                      ),
+                      style: _noteStyle.copyWith(color: look.note),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: _gap),
                     brand,
                   ],
                 ),
@@ -928,7 +988,7 @@ class _PlanCard extends StatelessWidget {
 
 // ─── 1. Escolha do plano ────────────────────────────────────────────────────
 
-class _PlanStep extends StatefulWidget {
+class _PlanStep extends StatelessWidget {
   const _PlanStep({
     required this.schoolName,
     required this.index,
@@ -946,13 +1006,125 @@ class _PlanStep extends StatefulWidget {
   final VoidCallback onChoose;
 
   @override
-  State<_PlanStep> createState() => _PlanStepState();
+  Widget build(BuildContext context) {
+    final current = checkoutPlans[index];
+    final isCurrent = current.id == currentPlanId;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Os cartões do carrossel têm tamanho fixo. Quando o texto de algum
+        // plano não cabe nele (fonte ampliada, tela estreita), o cartão
+        // cortaria os benefícios: aí os planos viram uma lista que cresce
+        // com o texto.
+        final viewport = constraints.maxWidth - 40;
+        final cardWidth = math.min(
+          _PlanCard.carouselSize.width,
+          viewport * _PlanCarousel.viewportFraction,
+        );
+        final asList =
+            viewport < _larguraMinimaCarrossel ||
+            checkoutPlans.any(
+              (plan) =>
+                  _PlanCard.heightFor(context, plan, cardWidth) >
+                  _PlanCard.carouselSize.height,
+            );
+        return _StepFrame(
+          onBack: onBack,
+          topLabel: Padding(
+            padding: const EdgeInsets.only(left: 52),
+            child: Text(
+              schoolName.toUpperCase(),
+              // O nome da escola quebra linha antes de ser cortado.
+              maxLines: asList ? 3 : 2,
+              overflow: TextOverflow.ellipsis,
+              style: _eyebrow,
+            ),
+          ),
+          actions: [
+            _Cta(
+              key: const Key('checkout-choose'),
+              label: isCurrent
+                  ? 'Continuar no ${current.name}'
+                  : 'Escolher ${current.name}',
+              onPressed: onChoose,
+            ),
+          ],
+          children: [
+            const SizedBox(height: 6),
+            Text('Escolha o plano', style: _display),
+            const SizedBox(height: 4),
+            Text(
+              'Você paga só pelos alunos que usaram o app no mês. '
+              'Professores não pagam.',
+              style: _sub,
+            ),
+            const SizedBox(height: 14),
+            if (asList)
+              _PlanList(
+                index: index,
+                currentPlanId: currentPlanId,
+                onIndex: onIndex,
+              )
+            else
+              _PlanCarousel(
+                index: index,
+                currentPlanId: currentPlanId,
+                onIndex: onIndex,
+              ),
+          ],
+        );
+      },
+    );
+  }
 }
 
-class _PlanStepState extends State<_PlanStep> {
+/// Selo "Seu plano atual", com superfície própria: direto sobre o fundo
+/// Aurora o texto ficava abaixo de 4,5:1.
+class _CurrentPlanBadge extends StatelessWidget {
+  const _CurrentPlanBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+    decoration: BoxDecoration(
+      color: MistakeMapDesign.raised,
+      borderRadius: BorderRadius.circular(Raio.pilula),
+      border: Border.all(color: MistakeMapDesign.edge),
+    ),
+    child: Text(
+      'Seu plano atual',
+      style: TextStyle(
+        fontSize: 13,
+        height: 1.3,
+        fontWeight: FontWeight.w600,
+        color: MistakeMapDesign.aquaInk,
+      ),
+    ),
+  );
+}
+
+/// Planos no carrossel 3D do protótipo: nomes, cartões e paginação.
+class _PlanCarousel extends StatefulWidget {
+  const _PlanCarousel({
+    required this.index,
+    required this.onIndex,
+    this.currentPlanId,
+  });
+
+  final int index;
+  final String? currentPlanId;
+  final ValueChanged<int> onIndex;
+
+  /// Fração da largura que cada cartão ocupa: os vizinhos aparecem de lado.
+  static const viewportFraction = .62;
+
+  @override
+  State<_PlanCarousel> createState() => _PlanCarouselState();
+}
+
+class _PlanCarouselState extends State<_PlanCarousel> {
   late final _pages = PageController(
     initialPage: widget.index,
-    viewportFraction: .62,
+    viewportFraction: _PlanCarousel.viewportFraction,
   );
 
   @override
@@ -972,57 +1144,21 @@ class _PlanStepState extends State<_PlanStep> {
 
   @override
   Widget build(BuildContext context) {
-    final current = checkoutPlans[widget.index];
-    final isCurrent = current.id == widget.currentPlanId;
-    return _StepFrame(
-      onBack: widget.onBack,
-      topLabel: Padding(
-        padding: const EdgeInsets.only(left: 52),
-        child: Text(
-          widget.schoolName.toUpperCase(),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: _eyebrow,
-        ),
-      ),
-      actions: [
-        _Cta(
-          key: const Key('checkout-choose'),
-          label: isCurrent
-              ? 'Continuar no ${current.name}'
-              : 'Escolher ${current.name}',
-          onPressed: widget.onChoose,
-        ),
-      ],
+    final isCurrent = checkoutPlans[widget.index].id == widget.currentPlanId;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 6),
-        Text('Escolha o plano', style: _display),
-        const SizedBox(height: 4),
-        Text(
-          'Você paga só pelos alunos que usaram o app no mês. '
-          'Professores não pagam.',
-          style: _sub,
-        ),
-        const SizedBox(height: 14),
         _PlanLabels(index: widget.index),
-        SizedBox(
-          height: 22,
-          child: AnimatedOpacity(
-            opacity: isCurrent ? 1 : 0,
-            duration: _d(context, 200),
-            child: Center(
-              child: Text(
-                'Seu plano atual',
-                key: Key('checkout-current-plan'),
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: MistakeMapDesign.aquaInk,
-                ),
-              ),
-            ),
+        const SizedBox(height: 4),
+        // O selo ocupa o espaço mesmo escondido, para os cartões não pularem.
+        AnimatedOpacity(
+          opacity: isCurrent ? 1 : 0,
+          duration: _d(context, 200),
+          child: const Center(
+            child: _CurrentPlanBadge(key: Key('checkout-current-plan')),
           ),
         ),
+        const SizedBox(height: 4),
         SizedBox(
           height: 336,
           child: CallbackShortcuts(
@@ -1079,9 +1215,8 @@ class _PlanStepState extends State<_PlanStep> {
                           selected: i == widget.index,
                           label: 'Plano ${checkoutPlans[i].name}',
                           child: Center(
-                            child: SizedBox(
-                              width: 224,
-                              height: 312,
+                            child: SizedBox.fromSize(
+                              size: _PlanCard.carouselSize,
                               child: _PlanCard(plan: checkoutPlans[i]),
                             ),
                           ),
@@ -1107,31 +1242,222 @@ class _PlanLabels extends StatelessWidget {
   final int index;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 30,
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      spacing: 14,
+  Widget build(BuildContext context) => ConstrainedBox(
+    // Altura mínima, não fixa: o nome não é cortado quando a fonte cresce.
+    constraints: const BoxConstraints(minHeight: 30),
+    // Se os nomes não couberem lado a lado (fonte larga, tela estreita),
+    // encolhem juntos em vez de vazar.
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        spacing: 14,
+        children: [
+          for (var i = 0; i < checkoutPlans.length; i++)
+            if ((i - index).abs() <= 1)
+              AnimatedDefaultTextStyle(
+                duration: _d(context, 400),
+                // Mescla com o estilo herdado para manter a fonte do app.
+                style: DefaultTextStyle.of(context).style.merge(
+                  TextStyle(
+                    // Os vizinhos se distinguem pelo tamanho e pelo peso; a
+                    // tinta continua legível sobre o fundo (slate, sem alfa).
+                    color: i == index
+                        ? MistakeMapDesign.abyss
+                        : MistakeMapDesign.slate,
+                    fontSize: i == index ? 20 : 16,
+                    fontWeight: i == index ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
+                child: Text(checkoutPlans[i].name),
+              ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Planos em lista: cada um numa superfície sólida que cresce com o texto,
+/// com todos os benefícios à vista e escolha por toque ou teclado. Entra no
+/// lugar do carrossel quando o texto ampliado não caberia nos cartões.
+class _PlanList extends StatelessWidget {
+  const _PlanList({
+    required this.index,
+    required this.onIndex,
+    this.currentPlanId,
+  });
+
+  final int index;
+  final String? currentPlanId;
+  final ValueChanged<int> onIndex;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    label: 'Planos',
+    child: Column(
+      key: const Key('checkout-plan-list'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Espaco.sm,
       children: [
         for (var i = 0; i < checkoutPlans.length; i++)
-          if ((i - index).abs() <= 1)
-            AnimatedDefaultTextStyle(
-              duration: _d(context, 400),
-              // Mescla com o estilo herdado para manter a fonte do app.
-              style: DefaultTextStyle.of(context).style.merge(
-                TextStyle(
-                  color: i == index
-                      ? MistakeMapDesign.abyss
-                      : MistakeMapDesign.steel.withValues(alpha: .75),
-                  fontSize: i == index ? 20 : 16,
-                  fontWeight: i == index ? FontWeight.w600 : FontWeight.w400,
-                ),
-              ),
-              child: Text(checkoutPlans[i].name),
-            ),
+          _PlanTile(
+            key: Key('checkout-plan-${checkoutPlans[i].id}'),
+            plan: checkoutPlans[i],
+            selected: i == index,
+            current: checkoutPlans[i].id == currentPlanId,
+            onPressed: () => onIndex(i),
+          ),
       ],
+    ),
+  );
+}
+
+class _PlanTile extends StatelessWidget {
+  const _PlanTile({
+    super.key,
+    required this.plan,
+    required this.selected,
+    required this.current,
+    required this.onPressed,
+  });
+
+  final CheckoutPlan plan;
+  final bool selected;
+  final bool current;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      child: HoverButton(
+        onPressed: onPressed,
+        builder: (context, states) {
+          final focused = states.contains(WidgetState.focused);
+          return AnimatedContainer(
+            duration: _d(context, 160),
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: states.contains(WidgetState.hovered)
+                  ? MistakeMapDesign.hover
+                  : MistakeMapDesign.raised,
+              borderRadius: BorderRadius.circular(18),
+              // Largura fixa: o conteúdo não se mexe ao trocar a seleção.
+              border: Border.all(
+                width: 2,
+                color: focused
+                    ? MistakeMapDesign.azureInk
+                    : selected
+                    ? MistakeMapDesign.abyss
+                    : MistakeMapDesign.edge,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // As cores do plano numa faixa, sem texto por cima: o
+                // conteúdo fica na superfície sólida.
+                Container(
+                  height: Espaco.xs,
+                  decoration: BoxDecoration(
+                    gradient: PlanCardLook.of(plan.id).fill,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(Espaco.md),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _RadioMark(selected: selected),
+                      const SizedBox(width: Espaco.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: Espaco.xs,
+                              runSpacing: Espaco.xxs,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(plan.name, style: Tipo.tituloSecao),
+                                if (current)
+                                  const _CurrentPlanBadge(
+                                    key: Key('checkout-current-plan'),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: Espaco.xxs),
+                            Text(plan.priceLabel, style: Tipo.tituloComponente),
+                            Text(plan.priceNote, style: Tipo.secundario),
+                            const SizedBox(height: Espaco.xs),
+                            for (final feature in plan.features)
+                              Padding(
+                                padding: const EdgeInsets.only(top: Espaco.xxs),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        right: Espaco.xs,
+                                      ),
+                                      child: ExcludeSemantics(
+                                        child: Text('•', style: Tipo.corpo),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Text(feature, style: Tipo.corpo),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    ),
+  );
+}
+
+/// Marca de escolha única (como um botão de opção), para a seleção não
+/// depender só da cor da borda.
+class _RadioMark extends StatelessWidget {
+  const _RadioMark({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 22,
+    height: 22,
+    margin: const EdgeInsets.only(top: 2),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      border: Border.all(
+        width: 2,
+        color: selected ? MistakeMapDesign.abyss : MistakeMapDesign.steel,
+      ),
+    ),
+    child: AnimatedContainer(
+      duration: _d(context, 160),
+      width: selected ? 10 : 0,
+      height: selected ? 10 : 0,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: MistakeMapDesign.abyss,
+      ),
     ),
   );
 }
@@ -1209,6 +1535,33 @@ class _ConfirmStep extends StatelessWidget {
             CheckoutMethod.boleto => 'Gerar boleto',
             CheckoutMethod.creditCard => 'Pagar',
           }} · ${formatBrl(quote.total)}';
+    final note = AnimatedSwitcher(
+      duration: _d(context, 250),
+      child: Row(
+        key: ValueKey(busy),
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 6,
+        children: [
+          Icon(FluentIcons.lock, size: 12, color: MistakeMapDesign.slate),
+          Flexible(
+            child: Text(
+              busy
+                  ? (card
+                        ? 'Confirmando seu pagamento…'
+                        : 'Gerando a cobrança no Asaas…')
+                  : 'Pagamento processado pelo Asaas. Nota fiscal '
+                        'emitida após a confirmação.',
+              textAlign: TextAlign.center,
+              // Sobre o fundo Aurora, como _sub: slate em vez de steel.
+              style: TextStyle(fontSize: 11.5, color: MistakeMapDesign.slate),
+            ),
+          ),
+        ],
+      ),
+    );
+    // Com o texto bem ampliado, a nota fixa embaixo tomaria o espaço do
+    // formulário: ela passa a rolar junto, no fim da página.
+    final pinnedNote = _escalaTexto(context) <= 1.3;
     return _StepFrame(
       onBack: busy ? null : onBack,
       actions: [
@@ -1219,33 +1572,7 @@ class _ConfirmStep extends StatelessWidget {
           busy: busy,
           onPressed: onPay,
         ),
-        const SizedBox(height: 8),
-        AnimatedSwitcher(
-          duration: _d(context, 250),
-          child: Row(
-            key: ValueKey(busy),
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: 6,
-            children: [
-              Icon(FluentIcons.lock, size: 12, color: MistakeMapDesign.steel),
-              Flexible(
-                child: Text(
-                  busy
-                      ? (card
-                            ? 'Confirmando seu pagamento…'
-                            : 'Gerando a cobrança no Asaas…')
-                      : 'Pagamento processado pelo Asaas. Nota fiscal '
-                            'emitida após a confirmação.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: MistakeMapDesign.steel,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        if (pinnedNote) ...[const SizedBox(height: 8), note],
       ],
       children: [
         const SizedBox(height: 6),
@@ -1258,7 +1585,12 @@ class _ConfirmStep extends StatelessWidget {
           style: _sub,
         ),
         const SizedBox(height: 14),
-        SizedBox(height: 118, child: _PlanCard(plan: plan, compact: true)),
+        // Altura mínima, não fixa: com o texto ampliado o cartão cresce em
+        // vez de estourar.
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 118),
+          child: _PlanCard(plan: plan, compact: true),
+        ),
         const SizedBox(height: 12),
         _Panel(
           rows: [
@@ -1269,6 +1601,7 @@ class _ConfirmStep extends StatelessWidget {
                 enabled: !plan.isFree && !busy,
                 onChanged: onStudents,
               ),
+              control: true,
             ),
             if (!plan.isFree)
               _Row(
@@ -1293,11 +1626,13 @@ class _ConfirmStep extends StatelessWidget {
                     ),
                   ],
                 ),
+                control: true,
               ),
             _Row(
               'Preço por aluno',
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 6,
                 children: [
                   Text(formatBrl(quote.pricePerStudent)),
@@ -1351,6 +1686,7 @@ class _ConfirmStep extends StatelessWidget {
                     ),
                   ],
                 ),
+                control: true,
               ),
             _Row(
               quote.cycle == CheckoutCycle.annual && !plan.isFree
@@ -1378,6 +1714,7 @@ class _ConfirmStep extends StatelessWidget {
           ),
         ],
         if (error != null) _Notice(error!),
+        if (!pinnedNote) ...[const SizedBox(height: 16), note],
       ],
     );
   }
@@ -1700,28 +2037,41 @@ class _StepperState extends State<_Stepper> {
         ? () => widget.onChanged(next)
         : null,
     semanticLabel: label,
-    builder: (context, states) => Container(
-      width: 32,
-      height: 32,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: states.contains(WidgetState.hovered)
-            ? MistakeMapDesign.hover
-            : MistakeMapDesign.raised,
-        border: Border.all(
-          color: states.contains(WidgetState.focused)
-              ? MistakeMapDesign.azureInk
-              : MistakeMapDesign.edge,
-        ),
-      ),
-      child: Text(
-        glyph,
-        style: TextStyle(
-          fontWeight: FontWeight.w600,
-          color: widget.enabled
-              ? MistakeMapDesign.abyss
-              : MistakeMapDesign.mist,
+    // O círculo continua com 32; a área de toque ao redor tem 48.
+    builder: (context, states) => Semantics(
+      button: true,
+      child: SizedBox.square(
+        dimension: Espaco.alvoToque,
+        child: Center(
+          child: Container(
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: states.contains(WidgetState.hovered)
+                  ? MistakeMapDesign.hover
+                  : MistakeMapDesign.raised,
+              border: Border.all(
+                color: states.contains(WidgetState.focused)
+                    ? MistakeMapDesign.azureInk
+                    : MistakeMapDesign.edge,
+                width: states.contains(WidgetState.focused) ? 2 : 1,
+              ),
+            ),
+            // O nome do botão já diz o que ele faz; o sinal é só visual.
+            child: ExcludeSemantics(
+              child: Text(
+                glyph,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: widget.enabled
+                      ? MistakeMapDesign.abyss
+                      : MistakeMapDesign.mist,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     ),
@@ -1732,23 +2082,30 @@ class _StepperState extends State<_Stepper> {
     final down = widget.value <= 100 ? 5 : (widget.value <= 1000 ? 50 : 100);
     return Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: 6,
       children: [
         _button('−', 'Menos $down alunos', math.max(5, widget.value - down)),
         SizedBox(
           width: 64,
-          child: TextBox(
-            key: const Key('checkout-students'),
-            controller: _field,
-            focusNode: _focus,
-            enabled: widget.enabled,
-            textAlign: TextAlign.center,
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(5),
-            ],
-            onSubmitted: (_) => _commit(),
+          child: MergeSemantics(
+            child: TextBox(
+              key: const Key('checkout-students'),
+              controller: _field,
+              focusNode: _focus,
+              enabled: widget.enabled,
+              textAlign: TextAlign.center,
+              // Nome do campo para o leitor de tela (o rótulo visível fica na
+              // linha, fora do campo).
+              prefix: Semantics(
+                label: 'Alunos ativos',
+                child: const SizedBox.shrink(),
+              ),
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(5),
+              ],
+              onSubmitted: (_) => _commit(),
+            ),
           ),
         ),
         _button(

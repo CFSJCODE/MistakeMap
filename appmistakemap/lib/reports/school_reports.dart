@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../billing/checkout_models.dart' show formatBrl;
 import '../teacher/class_map_models.dart' show classMapErrorLabel;
+import '../theme/formatters.dart' show csvCell, formatThousands;
 
 /// Relatórios da escola (RPC school_reports). O servidor decide o que cada
 /// papel vê: dono vê os dois, coordenação só o pedagógico e o
@@ -72,17 +73,6 @@ const _months = [
 /// "nov/26"
 String monthLabel(DateTime m) =>
     '${_months[m.month - 1]}/${(m.year % 100).toString().padLeft(2, '0')}';
-
-/// 1.935 (milhar com ponto, sem intl).
-String formatInt(int value) {
-  final s = value.abs().toString();
-  final b = StringBuffer(value < 0 ? '-' : '');
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) b.write('.');
-    b.write(s[i]);
-  }
-  return b.toString();
-}
 
 const paymentMethodLabels = {
   'pix': 'Pix',
@@ -370,11 +360,6 @@ class SchoolReport {
   final FinancialReport? financial;
 }
 
-String _csvCell(String v) =>
-    v.contains(';') || v.contains('"') || v.contains('\n')
-    ? '"${v.replaceAll('"', '""')}"'
-    : v;
-
 String _isoDate(DateTime? d) => d == null
     ? ''
     : '${d.year}-${d.month.toString().padLeft(2, '0')}-'
@@ -402,7 +387,7 @@ String invoicesCsv(FinancialReport report) {
         i.purchaseOrder ?? '',
         i.costCenter ?? '',
         i.nfseNumber ?? '',
-      ].map(_csvCell).join(';'),
+      ].map(csvCell).join(';'),
     );
   }
   return lines.join('\n');
@@ -427,9 +412,9 @@ String reportSummary(SchoolReport r) {
   final p = r.pedagogical;
   if (p != null && p.current != null) {
     b.write(
-      '\nAlunos ativos no mês: ${formatInt(p.current!.activeStudents)}'
-      ' · análises: ${formatInt(p.current!.analyses)}'
-      ' · práticas: ${formatInt(p.current!.practices)}',
+      '\nAlunos ativos no mês: ${formatThousands(p.current!.activeStudents)}'
+      ' · análises: ${formatThousands(p.current!.analyses)}'
+      ' · práticas: ${formatThousands(p.current!.practices)}',
     );
     if (p.errorTypes.isNotEmpty) {
       b.write('\nErro mais comum: ${errorTypeLabel(p.errorTypes.first.type)}');

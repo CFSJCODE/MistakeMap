@@ -4,6 +4,7 @@ import 'package:appmistakemap/school/painel_escola.dart';
 import 'package:appmistakemap/school/painel_ti.dart';
 import 'package:appmistakemap/school/perfil_modelos.dart';
 import 'package:appmistakemap/school/ti_modelos.dart';
+import 'package:appmistakemap/theme/formatters.dart' show csvCell;
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -177,11 +178,44 @@ void main() {
 
   group('modelos', () {
     test('CSV neutraliza fórmula vinda do cadastro', () {
-      expect(celulaCsv('=HYPERLINK("x")'), '"\'=HYPERLINK(""x"")"');
-      expect(celulaCsv('+5511'), "'+5511");
-      expect(celulaCsv('-1'), "'-1");
-      expect(celulaCsv('@soma'), "'@soma");
-      expect(celulaCsv('Ana'), 'Ana');
+      expect(csvCell('=HYPERLINK("x")'), '"\'=HYPERLINK(""x"")"');
+      expect(csvCell('+5511'), "'+5511");
+      expect(csvCell('-1'), "'-1");
+      expect(csvCell('@soma'), "'@soma");
+      expect(csvCell('Ana'), 'Ana');
+    });
+
+    test('CSV protege ponto e vírgula, aspas e quebra de linha do nome', () {
+      expect(csvCell('Ana; Silva'), '"Ana; Silva"');
+      expect(csvCell('Ana "Nina" Silva'), '"Ana ""Nina"" Silva"');
+      expect(csvCell('Ana\nSilva'), '"Ana\nSilva"');
+      for (final separator in ['\r', '\n', '\r\n']) {
+        final nome = 'Ana${separator}Silva';
+        final csv = pessoasCsv([
+          PessoaTi.deJson({
+            'user_id': 'a',
+            'email': 'ana@b.dev',
+            'name': nome,
+            'roles': [
+              {'role': 'student', 'status': 'active'},
+            ],
+          }),
+        ]);
+        expect(csv, contains('ana@b.dev;"$nome";'));
+      }
+      expect(
+        pessoasCsv([
+          PessoaTi.deJson({
+            'user_id': 'a',
+            'email': 'ana@b.dev',
+            'name': 'Ana; "Nina" Silva',
+            'roles': [
+              {'role': 'student', 'status': 'active'},
+            ],
+          }),
+        ]).split('\n')[1],
+        startsWith('ana@b.dev;"Ana; ""Nina"" Silva";'),
+      );
     });
 
     test('aviso de vagas conta os usos restantes dos convites', () {
