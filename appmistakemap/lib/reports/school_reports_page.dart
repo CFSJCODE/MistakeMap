@@ -12,19 +12,15 @@ import '../theme/design_tokens.dart';
 import '../theme/glass_surface.dart';
 import 'school_reports.dart';
 
-/// Cores dos gráficos: acentos Aurora para a paleta categórica (ordem fixa,
-/// nunca ciclada), a rampa de intensidade nomeada do token central e cores de
-/// situação só com rótulo ao lado.
+/// Cores dos gráficos, todas do token central: paleta categórica validada
+/// (ordem fixa, nunca ciclada), rampa de intensidade e cores de situação só
+/// com rótulo ao lado.
 abstract final class ReportColors {
-  /// Ordem fixa: boleto (azure), cartão (amber), Pix (mint).
-  static const series = [
-    MistakeMapDesign.azure,
-    MistakeMapDesign.amber,
-    MistakeMapDesign.mint,
-  ];
-  static const bar = MistakeMapDesign.azure;
-  static const paid = MistakeMapDesign.mint;
-  static const open = MistakeMapDesign.amber;
+  /// Ordem fixa: boleto (azul), cartão (laranja), Pix (verde).
+  static const series = MistakeMapDesign.chartSeries;
+  static const bar = MistakeMapDesign.chartBlue;
+  static const paid = MistakeMapDesign.chartPaid;
+  static const open = MistakeMapDesign.chartOpen;
   static Color get grid => MistakeMapDesign.tom(0x1F);
 
   /// Rampa da intensidade: do mais claro ao mais forte no tema claro; no

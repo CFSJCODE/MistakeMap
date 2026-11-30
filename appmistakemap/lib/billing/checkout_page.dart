@@ -1559,16 +1559,7 @@ class _CardFace extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            gradient: LinearGradient(
-              begin: Alignment(-1, -1),
-              end: Alignment(1, 1),
-              colors: [
-                MistakeMapDesign.slate,
-                MistakeMapDesign.onAccent,
-                Color(0xFF1B2A35),
-              ],
-              stops: [0, .55, 1],
-            ),
+            gradient: MistakeMapDesign.cardFace,
             boxShadow: _cardShadow,
           ),
           child: DefaultTextStyle.merge(
