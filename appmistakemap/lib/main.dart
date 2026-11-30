@@ -309,6 +309,44 @@ class _PaginaAuth extends StatelessWidget {
   }
 }
 
+/// Ícone do início de um campo que também dá o nome do campo ao leitor de
+/// tela, igual ao rótulo visível. O TextBox do Fluent junta a semântica do
+/// que está dentro dele, então o nome posto aqui vira o nome do campo e
+/// continua lá depois de digitar. Use com [_campoUnico].
+Widget _iconeComNome(IconData icone, String nome) => Semantics(
+  label: nome,
+  child: Padding(
+    padding: const EdgeInsetsDirectional.only(start: 12),
+    child: Icon(icone, size: 16, color: contentBlue),
+  ),
+);
+
+/// Junta o campo num único item para o leitor de tela: nome, papel de campo
+/// de texto e valor. Sem isso, o TextBox do Fluent expõe por fora um item
+/// tocável sem nome e, dentro dele, o campo.
+Widget _campoUnico(TextBox campo) => MergeSemantics(child: campo);
+
+/// Link de um formulário com área de toque de 48 de altura; o texto continua
+/// do mesmo tamanho.
+Widget _linkFormulario({
+  Key? key,
+  required String texto,
+  required VoidCallback? onPressed,
+}) => MistakeMapHyperlinkButton(
+  key: key,
+  style: const ButtonStyle(
+    padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
+  ),
+  onPressed: onPressed,
+  child: ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: Espaco.alvoToque),
+    child: Center(
+      widthFactor: 1,
+      child: Text(texto, textAlign: TextAlign.center),
+    ),
+  ),
+);
+
 class _PaginaVidro extends StatelessWidget {
   const _PaginaVidro({
     required this.titulo,
@@ -1957,13 +1995,20 @@ class _TelaCadastroState extends State<TelaCadastro> {
               'uma nova senha.',
             ),
             const SizedBox(height: 16),
-            TextBox(
-              key: const Key('recuperar-email'),
-              controller: campo,
-              autofocus: true,
-              keyboardType: TextInputType.emailAddress,
-              placeholder: 'email@dominio.com',
-              onSubmitted: (valor) => Navigator.of(ctx).pop(valor.trim()),
+            InfoLabel(
+              label: 'E-mail da conta',
+              labelStyle: ctx.tipo.bodyStrong?.copyWith(color: contentBlue),
+              child: _campoUnico(
+                TextBox(
+                  key: const Key('recuperar-email'),
+                  controller: campo,
+                  autofocus: true,
+                  keyboardType: TextInputType.emailAddress,
+                  placeholder: 'email@dominio.com',
+                  prefix: _iconeComNome(WindowsIcons.mail, 'E-mail da conta'),
+                  onSubmitted: (valor) => Navigator.of(ctx).pop(valor.trim()),
+                ),
+              ),
             ),
           ],
         ),
@@ -2049,12 +2094,19 @@ class _TelaCadastroState extends State<TelaCadastro> {
           alignment: AlignmentDirectional.centerEnd,
           child: BotaoAparencia(),
         ),
-        Text(
-          'MistakeMap',
-          textAlign: TextAlign.center,
-          style: context.tipo.title?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: titleBlue,
+        // Uma palavra só não quebra linha: com a fonte ampliada numa tela
+        // estreita, a marca encolhe para caber em vez de partir ao meio.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'MistakeMap',
+            maxLines: 1,
+            softWrap: false,
+            textAlign: TextAlign.center,
+            style: context.tipo.title?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: titleBlue,
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -2102,13 +2154,6 @@ class _TelaCadastroState extends State<TelaCadastro> {
     );
   }
 
-  Widget _iconeCampo(IconData icone) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 12),
-      child: Icon(icone, size: 16, color: contentBlue),
-    );
-  }
-
   Widget _divisor() {
     return Divider(
       style: DividerThemeData(
@@ -2125,58 +2170,92 @@ class _TelaCadastroState extends State<TelaCadastro> {
       children: [
         if (_perfilPedido != null && !_modoCadastro)
           _avisoPerfilPedido(_perfilPedido!),
-        // Campo de e-mail
-        TextBox(
-          controller: _emailCtrl,
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.next,
-          autocorrect: false,
-          autofillHints: const [AutofillHints.email],
-          placeholder: 'email@dominio.com',
-          placeholderStyle: TextStyle(color: contentBlue),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          decoration: _decoracaoCampo,
-          unfocusedColor: Cores.transparente,
-          prefix: _iconeCampo(WindowsIcons.mail),
+        InfoLabel(
+          label: 'E-mail',
+          labelStyle: context.tipo.bodyStrong?.copyWith(color: contentBlue),
+          child: _campoUnico(
+            TextBox(
+              key: const Key('login-email'),
+              controller: _emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autocorrect: false,
+              autofillHints: const [AutofillHints.email],
+              placeholder: 'email@dominio.com',
+              placeholderStyle: TextStyle(color: contentBlue),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              decoration: _decoracaoCampo,
+              unfocusedColor: Cores.transparente,
+              prefix: _iconeComNome(WindowsIcons.mail, 'E-mail'),
+            ),
+          ),
         ),
         const SizedBox(height: 16),
-        TextBox(
-          controller: _senhaCtrl,
-          focusNode: _senhaFoco,
-          obscureText: !_senhaVisivel,
-          textInputAction: TextInputAction.done,
-          autofillHints: [
-            _modoCadastro ? AutofillHints.newPassword : AutofillHints.password,
-          ],
-          onTap: _mostrarBotaoEntrar,
-          onSubmitted: (_) {
-            if (!_carregando) _entrarComEmailSenha();
-          },
-          placeholder: 'senha',
-          placeholderStyle: TextStyle(color: contentBlue),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          decoration: _decoracaoCampo,
-          unfocusedColor: Cores.transparente,
-          prefix: _iconeCampo(WindowsIcons.lock),
-          suffix: Padding(
-            padding: const EdgeInsetsDirectional.only(end: 4),
-            child: Tooltip(
-              message: _senhaVisivel ? 'Ocultar senha' : 'Mostrar senha',
-              // 40 px fixos, como _BotaoBarra: a densidade compacta do
-              // desktop/web reduziria o padding para 36 px.
-              child: SizedBox.square(
-                dimension: 40,
-                child: MistakeMapIconButton(
-                  style: _estiloAcaoCampo,
-                  icon: _IconeBotao(
-                    _senhaVisivel ? WindowsIcons.hide : WindowsIcons.red_eye,
-                    size: 16,
+        InfoLabel(
+          label: 'Senha',
+          labelStyle: context.tipo.bodyStrong?.copyWith(color: contentBlue),
+          child: Stack(
+            children: [
+              _campoUnico(
+                TextBox(
+                  key: const Key('login-senha'),
+                  controller: _senhaCtrl,
+                  focusNode: _senhaFoco,
+                  obscureText: !_senhaVisivel,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: [
+                    _modoCadastro
+                        ? AutofillHints.newPassword
+                        : AutofillHints.password,
+                  ],
+                  onTap: _mostrarBotaoEntrar,
+                  onSubmitted: (_) {
+                    if (!_carregando) _entrarComEmailSenha();
+                  },
+                  // O fim do campo fica livre para o botão de mostrar a
+                  // senha.
+                  padding: const EdgeInsetsDirectional.only(
+                    start: 12,
+                    top: 12,
+                    bottom: 12,
+                    end: Espaco.alvoToque + Espaco.xs,
                   ),
-                  onPressed: () =>
-                      setState(() => _senhaVisivel = !_senhaVisivel),
+                  decoration: _decoracaoCampo,
+                  unfocusedColor: Cores.transparente,
+                  prefix: _iconeComNome(WindowsIcons.lock, 'Senha'),
                 ),
               ),
-            ),
+              // Por cima do campo, e não dentro dele: como sufixo, o Fluent
+              // juntava o botão ao campo, e ele ficava sem nome e sem foco
+              // próprios para o leitor de tela e o teclado. Ocupa a altura
+              // do campo e a largura do alvo de toque do app; a densidade
+              // compacta do desktop/web reduziria o botão.
+              PositionedDirectional(
+                top: 0,
+                bottom: 0,
+                end: Espaco.xxs,
+                width: Espaco.alvoToque,
+                child: Tooltip(
+                  message: _senhaVisivel ? 'Ocultar senha' : 'Mostrar senha',
+                  excludeFromSemantics: true,
+                  child: MistakeMapIconButton(
+                    key: const Key('login-mostrar-senha'),
+                    style: _estiloAcaoCampo,
+                    icon: Semantics(
+                      label: _senhaVisivel ? 'Ocultar senha' : 'Mostrar senha',
+                      child: _IconeBotao(
+                        _senhaVisivel
+                            ? WindowsIcons.hide
+                            : WindowsIcons.red_eye,
+                        size: 16,
+                      ),
+                    ),
+                    onPressed: () =>
+                        setState(() => _senhaVisivel = !_senhaVisivel),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 16),
@@ -2203,19 +2282,17 @@ class _TelaCadastroState extends State<TelaCadastro> {
         const SizedBox(height: 8),
         // O app da equipe não cria contas: só entra com as que já existem.
         if (!kTeamBuild)
-          MistakeMapHyperlinkButton(
+          _linkFormulario(
+            texto: _modoCadastro
+                ? 'Já tenho conta — Entrar'
+                : 'Não tenho conta — Criar',
             onPressed: () => setState(() => _modoCadastro = !_modoCadastro),
-            child: Text(
-              _modoCadastro
-                  ? 'Já tenho conta — Entrar'
-                  : 'Não tenho conta — Criar',
-            ),
           ),
         if (!_modoCadastro)
-          MistakeMapHyperlinkButton(
+          _linkFormulario(
             key: const Key('login-esqueci-senha'),
+            texto: 'Esqueci minha senha',
             onPressed: _carregando ? null : _recuperarSenha,
-            child: const Text('Esqueci minha senha'),
           ),
         // O retorno do OAuth (io.supabase.mistakemap://) só está registrado no
         // Android; na web ele volta para a própria página. No Windows o
@@ -2449,26 +2526,27 @@ class _TelaNovaSenhaState extends State<TelaNovaSenha> {
     }
   }
 
-  Widget _campo(TextEditingController controller, String placeholder, Key key) {
-    return TextBox(
-      key: key,
-      controller: controller,
-      obscureText: true,
-      placeholder: placeholder,
-      placeholderStyle: TextStyle(color: contentBlue),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: WidgetStatePropertyAll(
-        BoxDecoration(
-          borderRadius: BorderRadius.circular(kRadiusSm),
-          border: Border.all(color: contentBlue),
+  Widget _campo(TextEditingController controller, String rotulo, Key key) {
+    return InfoLabel(
+      label: rotulo,
+      labelStyle: context.tipo.bodyStrong?.copyWith(color: contentBlue),
+      child: _campoUnico(
+        TextBox(
+          key: key,
+          controller: controller,
+          obscureText: true,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: WidgetStatePropertyAll(
+            BoxDecoration(
+              borderRadius: BorderRadius.circular(kRadiusSm),
+              border: Border.all(color: contentBlue),
+            ),
+          ),
+          unfocusedColor: Cores.transparente,
+          prefix: _iconeComNome(WindowsIcons.lock, rotulo),
+          onSubmitted: (_) => _salvar(),
         ),
       ),
-      unfocusedColor: Cores.transparente,
-      prefix: Padding(
-        padding: EdgeInsetsDirectional.only(start: 12),
-        child: Icon(WindowsIcons.lock, size: 16, color: contentBlue),
-      ),
-      onSubmitted: (_) => _salvar(),
     );
   }
 
@@ -2493,11 +2571,11 @@ class _TelaNovaSenhaState extends State<TelaNovaSenha> {
               style: context.tipo.body?.copyWith(color: contentBlue),
             ),
             const SizedBox(height: 24),
-            _campo(_senhaCtrl, 'nova senha', const Key('nova-senha')),
+            _campo(_senhaCtrl, 'Nova senha', const Key('nova-senha')),
             const SizedBox(height: 16),
             _campo(
               _confirmacaoCtrl,
-              'confirme a nova senha',
+              'Confirme a nova senha',
               const Key('nova-senha-confirmacao'),
             ),
             const SizedBox(height: 16),
@@ -2524,9 +2602,9 @@ class _TelaNovaSenhaState extends State<TelaNovaSenha> {
                   : const Text('Salvar nova senha'),
             ),
             const SizedBox(height: 8),
-            MistakeMapHyperlinkButton(
+            _linkFormulario(
+              texto: 'Cancelar e voltar ao login',
               onPressed: _salvando ? null : _sairDaConta,
-              child: const Text('Cancelar e voltar ao login'),
             ),
           ],
         ),
