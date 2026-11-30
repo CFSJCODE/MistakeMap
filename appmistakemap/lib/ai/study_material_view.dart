@@ -2,6 +2,7 @@ import 'package:fluent_ui/fluent_ui.dart' show WindowsIcons;
 import 'package:flutter/material.dart';
 
 import '../layout/conta.dart' show BotaoConta;
+import '../theme/aparencia_dialogo.dart' show BotaoAparencia;
 import '../theme/design_tokens.dart';
 import '../theme/glass_surface.dart';
 import '../theme/motion.dart';
@@ -132,10 +133,11 @@ class _StudyMaterialViewState extends State<StudyMaterialView> {
         title: const Text('Estudar com a IA'),
         foregroundColor: mapTitleBlue,
         leading: voltarDaBarra(context),
-        // Troca de perfil, aparência e sair, como nas outras abas.
+        // Claro/escuro, troca de perfil e sair, como nas outras abas.
         actions: const [
+          BotaoAparencia(tamanho: 40),
           Padding(
-            padding: EdgeInsetsDirectional.only(end: 8),
+            padding: EdgeInsetsDirectional.only(start: 4, end: 8),
             child: BotaoConta(tamanho: 40),
           ),
         ],
@@ -308,7 +310,9 @@ class _StudyMaterialViewState extends State<StudyMaterialView> {
         Expanded(
           child: Text(
             material.sourceCount > 0
-                ? 'Baseado em ${material.sourceCount} exercício(s) seus.'
+                ? material.sourceCount == 1
+                      ? 'Baseado em 1 exercício seu.'
+                      : 'Baseado em ${material.sourceCount} exercícios seus.'
                 : 'Material introdutório: ainda há poucos exercícios '
                       'registrados nesta matéria.',
             style: TextStyle(color: MistakeMapDesign.steel),
