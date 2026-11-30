@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:appmistakemap/layout/conta.dart';
 import 'package:appmistakemap/main.dart' show temaFluent, temaVidro;
 import 'package:appmistakemap/school/escola_repositorio.dart';
@@ -5,7 +7,10 @@ import 'package:appmistakemap/school/painel_escola.dart';
 import 'package:appmistakemap/school/perfil_modelos.dart';
 import 'package:appmistakemap/school/porta_perfil.dart';
 import 'package:appmistakemap/school/quem_e_voce.dart';
+import 'package:appmistakemap/school/escola_ui.dart';
+import 'package:appmistakemap/platform/platform_forms.dart' show PlatformCheck;
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,12 +18,40 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _uid = '11111111-1111-4111-8111-111111111111';
 const _escola = '22222222-2222-4222-8222-222222222222';
 
+const _termosV1 = <String, dynamic>{
+  'version': '2026-11',
+  'title': 'Termos de Uso e Política de Privacidade',
+  'content': 'Cláusula 1. O MistakeMap mapeia os padrões de erro do estudante.',
+  'accepted': false,
+};
+
+const _termosTrocados =
+    'Os Termos de Uso e a Política de Privacidade foram atualizados. Leia a '
+    'nova versão e confirme de novo.';
+
 class _RepoFalso implements RepositorioEscola {
-  _RepoFalso({this.ctx = const ContextoPerfil(), this.falhas = const {}});
+  _RepoFalso({
+    this.ctx = const ContextoPerfil(),
+    this.falhas = const {},
+    this.termos = _termosV1,
+  });
 
   ContextoPerfil ctx;
   final Map<String, String> falhas;
   final chamadas = <(String, DadosEscola)>[];
+
+  /// Resposta de `terms_document`. Trocar o mapa simula a publicação de outra
+  /// versão no servidor.
+  DadosEscola termos;
+
+  /// Segura a resposta de `terms_document` até completar (carregamento).
+  Completer<void>? esperaTermos;
+
+  /// Ações enviadas, sem contar a leitura do documento.
+  List<String> get acoes => [
+    for (final c in chamadas)
+      if (c.$1 != 'terms_document') c.$1,
+  ];
 
   @override
   Future<ContextoPerfil> contexto() async => ctx;
@@ -32,6 +65,16 @@ class _RepoFalso implements RepositorioEscola {
     final falha = falhas[acao];
     if (falha != null) throw FalhaEscola(falha);
     switch (acao) {
+      case 'terms_document':
+        await esperaTermos?.future;
+        return termos;
+      case 'accept_terms':
+        // Como o banco: só a versão em vigor pode ser aceita.
+        if (dados['version'] != termos['version']) {
+          throw const FalhaEscola(_termosTrocados);
+        }
+        termos = {...termos, 'accepted': true};
+        return {'version': dados['version'], 'accepted': true};
       case 'save_profile':
         return {
           'signup': {
@@ -297,130 +340,322 @@ void main() {
     expect(repo.chamadas, isEmpty);
   });
 
-  group('aceite de contrato/LGPD ao criar escola (dono)', () {
-    testWidgets('sem marcar o aceite, não cria a escola', (tester) async {
-      final repo = _RepoFalso();
+  group('aceite dos Termos de Uso ao criar escola', () {
+    const faltaDono =
+        'Confirme a leitura e o aceite dos Termos de Uso e da Política de '
+        'Privacidade para criar a escola.';
+    const faltaProfessor =
+        'Confirme a leitura e o aceite dos Termos de Uso e da Política de '
+        'Privacidade para começar no plano Grátis.';
+    const semConvite = 'Não tenho convite: começar no plano Grátis';
+    const nomeEscola = 'Nome da escola, curso ou equipe';
+    final aceite = find.textContaining('Li e aceito os Termos de Uso');
+    // O rótulo do esqueleto entra no mesmo nó do leitor de tela que o texto do
+    // cartão, por isso a busca é por trecho.
+    final carregando = RegExp('Carregando os Termos de Uso');
+    final longo = [
+      for (var i = 1; i <= 120; i++) 'Cláusula $i. Texto da cláusula $i.',
+    ].join('\n\n');
+
+    Future<_RepoFalso> abrirDono(
+      WidgetTester tester, {
+      _RepoFalso? repo,
+    }) async {
+      repo ??= _RepoFalso();
       await _render(
         tester,
-        TelaQuemEVoce(
-          repositorio: repo,
-          onConcluido: (_) {},
-          termosVersao: 'placeholder-2026-11-29',
-        ),
+        TelaQuemEVoce(repositorio: repo, onConcluido: (_) {}),
       );
       await _tocar(tester, find.text('Dono da escola'));
-      await _digitar(tester, 'Nome da escola, curso ou equipe', 'Escola Nova');
-      await _tocar(tester, find.text('Continuar'));
+      return repo;
+    }
+
+    Map<String, dynamic> aceiteEnviado(_RepoFalso repo) =>
+        repo.chamadas.lastWhere((c) => c.$1 == 'accept_terms').$2;
+
+    testWidgets('dono vê o documento em vigor e lê o texto completo', (
+      tester,
+    ) async {
+      final repo = await abrirDono(tester);
+      expect(repo.chamadas.single.$1, 'terms_document');
       expect(
-        find.text(
-          'Confirme a leitura e o aceite dos Termos de Uso e da Política de '
-          'Privacidade para criar a escola.',
-        ),
+        find.text('Termos de Uso e Política de Privacidade'),
         findsOneWidget,
       );
-      expect(repo.chamadas, isEmpty);
+      expect(find.text('Versão 2026-11'), findsOneWidget);
+      expect(find.textContaining('Cláusula 1.'), findsNothing);
+
+      await _tocar(tester, find.text('Ler o documento'));
+      expect(find.byType(ContentDialog), findsOneWidget);
+      expect(find.textContaining('Cláusula 1.'), findsOneWidget);
+      await _tocar(tester, find.text('Fechar'));
+      expect(find.byType(ContentDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('dono: sem marcar o aceite, não cria a escola', (tester) async {
+      final repo = await abrirDono(tester);
+      await _digitar(tester, nomeEscola, 'Escola Nova');
+      await _tocar(tester, find.text('Continuar'));
+      expect(find.text(faltaDono), findsOneWidget);
+      expect(repo.acoes, isEmpty);
     });
 
     testWidgets(
-      'marcando o aceite, registra a versão vigente antes de criar a escola',
+      'dono: o aceite registra a versão mostrada antes de criar a escola',
+      (tester) async {
+        final repo = await abrirDono(tester);
+        await _digitar(tester, nomeEscola, 'Escola Nova');
+        await _tocar(tester, aceite);
+        await _tocar(tester, find.text('Continuar'));
+        expect(repo.acoes, ['accept_terms', 'create_school', 'save_profile']);
+        expect(aceiteEnviado(repo), {'version': '2026-11', 'accepted': true});
+      },
+    );
+
+    testWidgets('dono que já aceitou a versão em vigor não aceita de novo', (
+      tester,
+    ) async {
+      final repo = await abrirDono(
+        tester,
+        repo: _RepoFalso(termos: {..._termosV1, 'accepted': true}),
+      );
+      expect(
+        find.textContaining('Você já aceitou esta versão'),
+        findsOneWidget,
+      );
+      expect(aceite, findsNothing);
+      // Quem já aceitou continua podendo reler o que aceitou.
+      expect(find.text('Ler o documento'), findsOneWidget);
+      await _digitar(tester, nomeEscola, 'Escola Nova');
+      await _tocar(tester, find.text('Continuar'));
+      expect(repo.acoes, ['create_school', 'save_profile']);
+    });
+
+    testWidgets(
+      'professor sem convite aceita os termos antes de começar no plano Grátis',
       (tester) async {
         final repo = _RepoFalso();
         await _render(
           tester,
-          TelaQuemEVoce(
-            repositorio: repo,
-            onConcluido: (_) {},
-            termosVersao: 'placeholder-2026-11-29',
-          ),
+          TelaQuemEVoce(repositorio: repo, onConcluido: (_) {}),
         );
-        await _tocar(tester, find.text('Dono da escola'));
+        await _tocar(tester, find.text(PerfilCadastro.professor.titulo));
+        // Com convite, o professor entra numa escola que já existe: sem termos.
+        expect(repo.chamadas, isEmpty);
+        expect(find.text('Ler o documento'), findsNothing);
+
+        await _tocar(tester, find.text(semConvite));
+        expect(repo.chamadas.single.$1, 'terms_document');
+        expect(find.text('Versão 2026-11'), findsOneWidget);
         await _digitar(
           tester,
-          'Nome da escola, curso ou equipe',
-          'Escola Nova',
+          'Nome do seu espaço de turmas',
+          'Robótica com a Prof.ª Ana',
         );
-        await _tocar(tester, find.byType(Checkbox));
         await _tocar(tester, find.text('Continuar'));
-        expect(repo.chamadas.map((c) => c.$1), [
+        expect(find.text(faltaProfessor), findsOneWidget);
+        expect(repo.acoes, isEmpty);
+
+        await _tocar(tester, aceite);
+        await _tocar(tester, find.text('Continuar'));
+        expect(repo.acoes, [
           'accept_terms',
-          'create_school',
+          'start_free_teacher',
           'save_profile',
         ]);
-        expect(repo.chamadas.first.$2, {
-          'version': 'placeholder-2026-11-29',
-          'accepted': true,
-        });
+        expect(aceiteEnviado(repo), {'version': '2026-11', 'accepted': true});
       },
     );
 
-    testWidgets(
-      'quem já aceitou a versão vigente não registra aceite de novo',
-      (tester) async {
-        final repo = _RepoFalso();
-        await _render(
-          tester,
-          TelaQuemEVoce(
-            repositorio: repo,
-            onConcluido: (_) {},
-            termosVersao: 'placeholder-2026-11-29',
-            termosAceitos: true,
-          ),
-        );
-        await _tocar(tester, find.text('Dono da escola'));
-        await _digitar(
-          tester,
-          'Nome da escola, curso ou equipe',
-          'Escola Nova',
-        );
-        expect(find.text('Termos já aceitos nesta conta.'), findsOneWidget);
-        await _tocar(tester, find.text('Continuar'));
-        expect(repo.chamadas.map((c) => c.$1), [
-          'create_school',
-          'save_profile',
-        ]);
-      },
-    );
+    testWidgets('professor com convite não passa pelos termos', (tester) async {
+      final repo = _RepoFalso();
+      await _render(
+        tester,
+        TelaQuemEVoce(repositorio: repo, onConcluido: (_) {}),
+      );
+      await _tocar(tester, find.text(PerfilCadastro.professor.titulo));
+      await _digitar(tester, 'Código do convite', 'K7P2M9QRT4WX');
+      await _tocar(tester, find.text('Continuar'));
+      expect(repo.chamadas.map((c) => c.$1), ['redeem_invite', 'save_profile']);
+    });
 
     testWidgets(
-      'troca da versão vigente exige novo aceite de quem já tinha aceitado',
+      'sem conseguir ler os termos: avisa, deixa tentar de novo e não cria nada',
       (tester) async {
-        // O servidor já devolveu a versão nova (terms_accepted=false para
-        // ela), mesmo que esta conta tenha aceitado uma versão anterior.
-        final repo = _RepoFalso();
-        await _render(
-          tester,
-          TelaQuemEVoce(
-            repositorio: repo,
-            onConcluido: (_) {},
-            termosVersao: 'placeholder-2026-12-10',
-            termosAceitos: false,
-          ),
-        );
-        await _tocar(tester, find.text('Dono da escola'));
-        await _digitar(
-          tester,
-          'Nome da escola, curso ou equipe',
-          'Escola Nova',
-        );
+        const semRede =
+            'Não foi possível falar com o servidor. Confira a conexão.';
+        final falhas = {'terms_document': semRede};
+        final repo = await abrirDono(tester, repo: _RepoFalso(falhas: falhas));
+        expect(find.text(semRede), findsOneWidget);
+        expect(aceite, findsNothing);
+        expect(find.text('Ler o documento'), findsNothing);
+
+        await _digitar(tester, nomeEscola, 'Escola Nova');
         await _tocar(tester, find.text('Continuar'));
         expect(
-          find.text(
-            'Confirme a leitura e o aceite dos Termos de Uso e da Política de '
-            'Privacidade para criar a escola.',
-          ),
+          find.text('Carregue os Termos de Uso para continuar.'),
           findsOneWidget,
         );
-        expect(repo.chamadas, isEmpty);
-        await _tocar(tester, find.byType(Checkbox));
+        expect(repo.acoes, isEmpty);
+
+        falhas.clear();
+        await _tocar(tester, find.text('Tentar de novo'));
+        expect(find.text(semRede), findsNothing);
+        expect(find.text('Versão 2026-11'), findsOneWidget);
+        await _tocar(tester, aceite);
         await _tocar(tester, find.text('Continuar'));
-        expect(repo.chamadas.map((c) => c.$1), [
+        expect(repo.acoes, ['accept_terms', 'create_school', 'save_profile']);
+      },
+    );
+
+    testWidgets(
+      'versão trocada no meio do cadastro pede a leitura e o aceite de novo',
+      (tester) async {
+        final repo = await abrirDono(tester);
+        await _digitar(tester, nomeEscola, 'Escola Nova');
+        await _tocar(tester, aceite);
+        // O servidor publica outra versão antes do envio.
+        repo.termos = const {
+          'version': '2026-12',
+          'title': 'Termos de Uso e Política de Privacidade',
+          'content': 'Cláusula 1. Texto revisado.',
+          'accepted': false,
+        };
+        await _tocar(tester, find.text('Continuar'));
+        expect(find.text(_termosTrocados), findsOneWidget);
+        expect(repo.acoes, ['accept_terms']);
+        expect(find.text('Versão 2026-12'), findsOneWidget);
+        expect(find.text('Versão 2026-11'), findsNothing);
+        expect(tester.widget<Checkbox>(find.byType(Checkbox)).checked, isFalse);
+
+        // O aceite marcado valia para o texto antigo: sem marcar de novo, não
+        // passa.
+        await _tocar(tester, find.text('Continuar'));
+        expect(find.text(faltaDono), findsOneWidget);
+        expect(repo.acoes, ['accept_terms']);
+
+        await _tocar(tester, aceite);
+        await _tocar(tester, find.text('Continuar'));
+        expect(repo.acoes, [
+          'accept_terms',
           'accept_terms',
           'create_school',
           'save_profile',
         ]);
-        expect(repo.chamadas.first.$2['version'], 'placeholder-2026-12-10');
+        expect(aceiteEnviado(repo)['version'], '2026-12');
       },
     );
+
+    testWidgets(
+      'enquanto os termos carregam, mostra o esqueleto e não deixa continuar',
+      (tester) async {
+        // Com "reduzir movimento" o esqueleto fica parado (e o teste assenta).
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        final espera = Completer<void>();
+        final repo = await abrirDono(
+          tester,
+          repo: _RepoFalso()..esperaTermos = espera,
+        );
+        expect(find.bySemanticsLabel(carregando), findsOneWidget);
+        expect(aceite, findsNothing);
+
+        await _digitar(tester, nomeEscola, 'Escola Nova');
+        await _tocar(tester, find.text('Continuar'));
+        expect(
+          find.text('Aguarde os Termos de Uso carregarem para continuar.'),
+          findsOneWidget,
+        );
+        expect(repo.acoes, isEmpty);
+
+        espera.complete();
+        await _settle(tester);
+        expect(find.bySemanticsLabel(carregando), findsNothing);
+        expect(find.text('Versão 2026-11'), findsOneWidget);
+      },
+    );
+
+    testWidgets('a leitura do documento rola pelo teclado', (tester) async {
+      await abrirDono(
+        tester,
+        repo: _RepoFalso(termos: {..._termosV1, 'content': longo}),
+      );
+      await _tocar(tester, find.text('Ler o documento'));
+      final rolagem = tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(ContentDialog),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+      expect(rolagem.maxScrollExtent, greaterThan(0));
+      expect(rolagem.pixels, 0);
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      await _settle(tester);
+      expect(rolagem.pixels, greaterThan(0));
+      // Esc fecha a leitura e devolve ao formulário.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await _settle(tester);
+      expect(find.byType(ContentDialog), findsNothing);
+      expect(find.text('Ler o documento'), findsOneWidget);
+    });
+
+    testWidgets('320 px com texto a 200%: aceite e leitura sem estouro', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 640);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final repo = _RepoFalso(termos: {..._termosV1, 'content': longo});
+      await tester.pumpWidget(
+        LiquidGlassWidgets.wrap(
+          theme: temaVidro,
+          child: FluentApp(
+            theme: temaFluent,
+            home: TelaQuemEVoce(repositorio: repo, onConcluido: (_) {}),
+          ),
+        ),
+      );
+      await _settle(tester);
+      // Nesta largura a lista de perfis rola: o cartão do dono fica abaixo.
+      await tester.scrollUntilVisible(
+        find.text('Dono da escola'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await _tocar(tester, find.text('Dono da escola'));
+      expect(tester.takeException(), isNull);
+
+      await _tocar(tester, find.text('Ler o documento'));
+      expect(find.textContaining('Cláusula 1.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _tocar(tester, find.text('Fechar'));
+
+      // A caixa de aceite e o botão de leitura têm alvo de toque de 48.
+      expect(
+        tester
+            .getSize(find.widgetWithText(BotaoEscola, 'Ler o documento'))
+            .height,
+        greaterThanOrEqualTo(48),
+      );
+      expect(
+        tester.getSize(find.byType(PlatformCheck)).height,
+        greaterThanOrEqualTo(48),
+      );
+      await _tocar(tester, aceite);
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).checked, isTrue);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('porta: conta nova vê o cadastro antes do app', (tester) async {

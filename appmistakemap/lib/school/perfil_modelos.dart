@@ -270,8 +270,6 @@ class ContextoPerfil {
     this.equipes = const [],
     this.consentimentoPendente = false,
     this.temFilhos = false,
-    this.termosVersao,
-    this.termosAceitos = false,
   });
 
   final PerfilCadastro? perfil;
@@ -280,12 +278,6 @@ class ContextoPerfil {
   final List<EquipeDoUsuario> equipes;
   final bool consentimentoPendente;
   final bool temFilhos;
-
-  /// Versão vigente dos Termos de Uso/Política de Privacidade (LGPD).
-  final String? termosVersao;
-
-  /// Se este usuário já aceitou a versão vigente dos termos.
-  final bool termosAceitos;
 
   /// Conta sem perfil escolhido e sem papel de escola vê "Quem é você?".
   /// Quem chega por convite ou planilha já tem o papel e pula a tela.
@@ -349,8 +341,6 @@ class ContextoPerfil {
       equipes: [for (final r in linhas(j['teams'])) EquipeDoUsuario.deJson(r)],
       consentimentoPendente: j['guardian_consent_pending'] == true,
       temFilhos: j['has_children'] == true || linhas(j['children']).isNotEmpty,
-      termosVersao: j['terms_version'] as String?,
-      termosAceitos: j['terms_accepted'] == true,
     );
   }
 
@@ -365,8 +355,6 @@ class ContextoPerfil {
     'teams': [for (final e in equipes) e.paraJson()],
     'guardian_consent_pending': consentimentoPendente,
     'has_children': temFilhos,
-    'terms_version': termosVersao,
-    'terms_accepted': termosAceitos,
   };
 }
 

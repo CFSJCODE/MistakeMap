@@ -108,6 +108,31 @@ insert into t values ('escola_a2', public.create_school('Escola da Dona 2')::tex
 select pg_temp.ok((select v from t where k='escola_a2') is not null,
   'depois do novo aceite, create_school volta a funcionar');
 
+-- ------------------------------- o documento que o app mostra antes do aceite
+-- (ação terms_document da school-admin: leitura da tabela como o usuário)
+select set_config('request.jwt.claim.sub', :dona, false);
+select pg_temp.ok(
+  (select content from public.terms_versions where is_current) = 'novo rascunho',
+  'quem está logado lê o texto da versão em vigor');
+select pg_temp.ok(
+  (select count(*) from public.terms_versions where version = 'placeholder-2026-11-29') = 1,
+  'quem aceitou uma versão anterior continua podendo relê-la');
+select set_config('request.jwt.claim.sub', :fora, false);
+select pg_temp.ok(
+  (select count(*) from public.terms_versions) = 1
+  and (select version from public.terms_versions) = 'placeholder-2026-12-10',
+  'quem não aceitou a versão anterior só enxerga a que está em vigor');
+select pg_temp.fails(
+  $s$insert into public.terms_versions(version, title, content) values ('x', 'x', 'x')$s$,
+  '42501', 'conta comum não publica versão de termos');
+select pg_temp.fails(
+  $s$update public.terms_versions set content = 'adulterado'$s$,
+  '42501', 'conta comum não altera o texto dos termos');
+select pg_temp.fails(
+  $s$insert into public.user_terms_acceptance(user_id, terms_version)
+     values ('a0000000-0000-4000-8000-000000000002', 'placeholder-2026-12-10')$s$,
+  '42501', 'ninguém grava aceite em nome de outra conta (só por accept_terms)');
+
 -- ------------------------------------------------------- sem login é recusado
 reset role;
 select set_config('request.jwt.claim.sub', '', false);

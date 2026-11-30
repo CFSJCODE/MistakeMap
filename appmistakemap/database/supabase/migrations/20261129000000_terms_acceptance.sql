@@ -98,8 +98,18 @@ alter table public.user_terms_acceptance enable row level security;
 revoke all on public.terms_versions, public.user_terms_acceptance from public, anon, authenticated;
 grant all on public.terms_versions, public.user_terms_acceptance to service_role;
 
+-- Leitura: a versão em vigor (o app mostra este texto antes de pedir o aceite)
+-- e as versões que a própria pessoa aceitou, para reler o que aceitou. Uma
+-- versão ainda não publicada não aparece para ninguém.
 create policy terms_versions_read on public.terms_versions for select to authenticated
-  using (true);
+  using (
+    is_current
+    or exists (
+      select 1 from public.user_terms_acceptance a
+      where a.terms_version = terms_versions.version
+        and a.user_id = (select auth.uid())
+    )
+  );
 grant select on public.terms_versions to authenticated;
 
 create policy user_terms_acceptance_owner_read on public.user_terms_acceptance

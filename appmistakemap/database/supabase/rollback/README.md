@@ -21,3 +21,14 @@ dizendo qual migration desfaz e o que isso reabre ou perde.
 
 Reverter os dois volta a permitir criar escola sem nenhum registro de aceite —
 ou seja, reabre o item 11 da Onda 1. Só reverta se tiver certeza.
+
+O app e a Edge Function `school-admin` publicados continuam pedindo o aceite
+depois da reversão: a tela "Quem é você?" lê o documento pela ação
+`terms_document`, que passa a falhar sem a tabela. Enquanto o código do aceite
+não for revertido também (ou as migrations reaplicadas), dono e professor sem
+convite veem o aviso de erro e não criam escola pelo app. O resto do app não
+depende destas tabelas.
+
+Conferido num PostgreSQL descartável (30/11/2026): as duas reversões, nesta
+ordem, removem as 2 tabelas e as 4 funções e `create_school` volta a funcionar
+sem aceite; reaplicar as duas migrations restaura a exigência.

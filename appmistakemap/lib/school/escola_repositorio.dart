@@ -59,8 +59,6 @@ class RepositorioEscolaSupabase implements RepositorioEscola {
           .eq('guardian_id', uid)
           .isFilter('revoked_at', null)
           .limit(1),
-      cliente.rpc('current_terms_version'),
-      cliente.rpc('my_terms_accepted'),
     ]).timeout(const Duration(seconds: 12));
     final signup = linhasEscola(resultados[0]);
     return ContextoPerfil.deJson({
@@ -69,8 +67,6 @@ class RepositorioEscolaSupabase implements RepositorioEscola {
       'teams': resultados[2],
       'guardian_consent_pending': resultados[3] == true,
       'has_children': linhasEscola(resultados[4]).isNotEmpty,
-      'terms_version': resultados[5],
-      'terms_accepted': resultados[6] == true,
     });
   }
 

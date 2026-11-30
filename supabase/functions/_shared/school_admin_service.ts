@@ -119,8 +119,6 @@ async function context(sql: Database, user: string) {
     const [pending] =
       await tx`SELECT public.my_guardian_consent_pending() AS pending`;
     const children = await tx`SELECT * FROM public.my_guardian_children()`;
-    const [terms] = await tx`SELECT public.current_terms_version() AS version,
-      public.my_terms_accepted() AS accepted`;
     return {
       signup: signup ?? null,
       roles,
@@ -128,8 +126,6 @@ async function context(sql: Database, user: string) {
       guardian_consent_pending: pending?.pending === true,
       children,
       consent_version: GUARDIAN_CONSENT_VERSION,
-      terms_version: terms?.version ?? null,
-      terms_accepted: terms?.accepted === true,
     };
   });
 }
@@ -243,6 +239,21 @@ export async function schoolAdminOperation(
         return { school_id: school.id, role: "owner" };
       });
     }
+    case "terms_document":
+      // Documento vigente e a situação desta conta, lidos como o usuário: a
+      // política de terms_versions libera a leitura a quem está logado. O
+      // app mostra exatamente este texto antes de pedir o aceite.
+      return await asUser(sql, user, async (tx) => {
+        const [document] = await tx`SELECT version, title, content
+          FROM public.terms_versions WHERE is_current`;
+        const [mine] = await tx`SELECT public.my_terms_accepted() AS accepted`;
+        return {
+          version: document?.version ?? null,
+          title: document?.title ?? null,
+          content: document?.content ?? null,
+          accepted: mine?.accepted === true,
+        };
+      });
     case "accept_terms": {
       const version = text(input, "version", 40);
       if (!flag(input, "accepted")) {
@@ -257,7 +268,7 @@ export async function schoolAdminOperation(
         user,
         (tx) => tx`SELECT public.accept_terms(${version})`,
       );
-      return await context(sql, user);
+      return { version, accepted: true };
     }
     case "school_overview":
       return await schoolOverview(sql, user, id(input, "school_id"));
