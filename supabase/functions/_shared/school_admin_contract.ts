@@ -10,6 +10,8 @@ export const SCHOOL_ADMIN_ACTIONS = [
   "join_class",
   "start_free_teacher",
   "create_school",
+  "terms_document",
+  "accept_terms",
   "school_overview",
   "create_invite",
   "revoke_invite",
@@ -236,6 +238,11 @@ const ERRORS: Record<string, [number, string, string]> = {
   ],
   MM404: [404, "code_invalid", "Código inválido, vencido ou já usado."],
   MM409: [409, "not_needed", "Esta etapa não é necessária para a sua conta."],
+  MM412: [
+    403,
+    "terms_not_accepted",
+    "É necessário aceitar os Termos de Uso e a Política de Privacidade para continuar.",
+  ],
   MM429: [429, "limit_reached", "Limite atingido. Tente de novo mais tarde."],
   "22023": [400, "invalid_field", "Confira os dados informados."],
   "23514": [400, "invalid_field", "Confira os dados informados."],
@@ -274,6 +281,10 @@ const MESSAGES: Record<string, string> = {
     "Este convite já foi revogado ou usado. Atualize a lista e gere um novo.",
   not_found: "Não encontrado. Atualize a lista e tente de novo.",
   school_member_immutable: "Troca de papel exige um convite novo.",
+  terms_not_accepted:
+    "Para criar uma escola, você precisa aceitar os Termos de Uso e a Política de Privacidade. Leia os termos e marque a caixa de aceite antes de continuar.",
+  invalid_terms_version:
+    "Os Termos de Uso e a Política de Privacidade foram atualizados. Leia a nova versão e confirme de novo.",
 };
 
 /** Papéis que a TI convida em lote (gestão continua só com o dono, um a um). */

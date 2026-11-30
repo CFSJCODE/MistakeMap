@@ -9,7 +9,7 @@ import type postgres from "postgresjs";
 import { PublicError } from "./ai_contract.ts";
 import type { Database } from "./ai_service.ts";
 import { GUARDIAN_CONSENT_VERSION } from "./guardian_consent.ts";
-import { id, type Input, text } from "./platform_contract.ts";
+import { flag, id, type Input, text } from "./platform_contract.ts";
 import { platformOperation } from "./platform_service.ts";
 import {
   birthDate,
@@ -238,6 +238,37 @@ export async function schoolAdminOperation(
           await tx`SELECT public.create_school(${name}, ${document}) AS id`;
         return { school_id: school.id, role: "owner" };
       });
+    }
+    case "terms_document":
+      // Documento vigente e a situação desta conta, lidos como o usuário: a
+      // política de terms_versions libera a leitura a quem está logado. O
+      // app mostra exatamente este texto antes de pedir o aceite.
+      return await asUser(sql, user, async (tx) => {
+        const [document] = await tx`SELECT version, title, content
+          FROM public.terms_versions WHERE is_current`;
+        const [mine] = await tx`SELECT public.my_terms_accepted() AS accepted`;
+        return {
+          version: document?.version ?? null,
+          title: document?.title ?? null,
+          content: document?.content ?? null,
+          accepted: mine?.accepted === true,
+        };
+      });
+    case "accept_terms": {
+      const version = text(input, "version", 40);
+      if (!flag(input, "accepted")) {
+        throw new PublicError(
+          400,
+          "invalid_consent",
+          "Confirme a leitura e o aceite dos Termos de Uso e da Política de Privacidade.",
+        );
+      }
+      await asUser(
+        sql,
+        user,
+        (tx) => tx`SELECT public.accept_terms(${version})`,
+      );
+      return { version, accepted: true };
     }
     case "school_overview":
       return await schoolOverview(sql, user, id(input, "school_id"));
