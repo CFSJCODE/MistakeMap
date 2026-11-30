@@ -180,21 +180,22 @@ class AiMaterialShell extends StatefulWidget {
           (MistakeMapDesign.escuro ? ColorScheme.dark : ColorScheme.light)(
             primary: MistakeMapDesign.aquaInk,
             onPrimary: sobreTinta,
-            primaryContainer: MistakeMapDesign.escuro
-                ? Color.alphaBlend(
-                    MistakeMapDesign.aqua.withAlpha(0x33),
-                    MistakeMapDesign.raised,
-                  )
-                : const Color(0xFFD7F7F3),
+            // Mesmo tom de MistakeMapDesign.tint(aqua): acento a 20% sobre a
+            // superfície, mas como Color sólida (ColorScheme não aceita
+            // gradiente). raised já muda com o tema, então a mesma conta
+            // serve nas duas aparências.
+            primaryContainer: Color.alphaBlend(
+              MistakeMapDesign.aqua.withAlpha(0x33),
+              MistakeMapDesign.raised,
+            ),
             onPrimaryContainer: MistakeMapDesign.abyss,
             secondary: MistakeMapDesign.violetInk,
             onSecondary: sobreTinta,
-            secondaryContainer: MistakeMapDesign.escuro
-                ? Color.alphaBlend(
-                    MistakeMapDesign.violet.withAlpha(0x33),
-                    MistakeMapDesign.raised,
-                  )
-                : const Color(0xFFEAE4FF),
+            // Mesmo tom de MistakeMapDesign.tint(violet) (ver nota acima).
+            secondaryContainer: Color.alphaBlend(
+              MistakeMapDesign.violet.withAlpha(0x33),
+              MistakeMapDesign.raised,
+            ),
             onSecondaryContainer: MistakeMapDesign.abyss,
             tertiary: MistakeMapDesign.azureInk,
             onTertiary: sobreTinta,
@@ -249,7 +250,10 @@ class AiMaterialShell extends StatefulWidget {
           ),
           visualDensity: VisualDensity.standard,
           textStyle: WidgetStatePropertyAll(
-            letra.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+            letra.copyWith(
+              fontSize: Tipo.controle,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           backgroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
@@ -293,7 +297,7 @@ class AiMaterialShell extends StatefulWidget {
       appBarTheme: AppBarTheme(
         // Título no tamanho e no peso das barras Fluent.
         titleTextStyle: letra.copyWith(
-          fontSize: 20,
+          fontSize: Tipo.tituloBarra,
           fontWeight: FontWeight.w600,
           color: mapTitleBlue,
         ),
@@ -332,7 +336,10 @@ class AiMaterialShell extends StatefulWidget {
       dropdownMenuTheme: DropdownMenuThemeData(
         inputDecorationTheme: inputTheme,
         menuStyle: menuStyle,
-        textStyle: letra.copyWith(color: MistakeMapDesign.deep, fontSize: 14),
+        textStyle: letra.copyWith(
+          color: MistakeMapDesign.deep,
+          fontSize: Tipo.controle,
+        ),
         disabledColor: MistakeMapDesign.disabledInk,
       ),
       menuTheme: MenuThemeData(style: menuStyle),
@@ -352,7 +359,7 @@ class AiMaterialShell extends StatefulWidget {
             color: states.contains(WidgetState.disabled)
                 ? MistakeMapDesign.disabledInk
                 : MistakeMapDesign.deep,
-            fontSize: 14,
+            fontSize: Tipo.controle,
             fontWeight: FontWeight.w500,
           ),
         ),

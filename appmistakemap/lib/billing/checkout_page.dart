@@ -365,22 +365,34 @@ Duration _d(BuildContext context, int ms) =>
 ({LinearGradient fill, Color ink, bool bordered}) _planLook(String id) =>
     switch (id) {
       'escola' => (
-        fill: const LinearGradient(
-          begin: Alignment(-.6, -1),
-          end: Alignment(.6, 1),
-          colors: [Color(0xFF8FF0E4), MistakeMapDesign.aqua, Color(0xFF5FB6FF)],
-          stops: [0, .38, 1],
+        // Claro → aqua → azure: os mesmos acentos Aurora do token central,
+        // em vez de hexadecimais soltos quase idênticos.
+        fill: LinearGradient(
+          begin: const Alignment(-.6, -1),
+          end: const Alignment(.6, 1),
+          colors: [
+            Color.lerp(MistakeMapDesign.white, MistakeMapDesign.aqua, .4)!,
+            MistakeMapDesign.aqua,
+            MistakeMapDesign.azure,
+          ],
+          stops: const [0, .38, 1],
         ),
         ink: MistakeMapDesign.onAccent,
         bordered: false,
       ),
       'plus' => (
+        // Claro → violet → um tom entre violet e azure, no lugar dos
+        // hexadecimais soltos quase idênticos aos acentos Aurora.
         // Violeta um tom mais fundo que o protótipo: texto branco ≥ 4,5:1.
-        fill: const LinearGradient(
-          begin: Alignment(-.6, -1),
-          end: Alignment(.6, 1),
-          colors: [Color(0xFFC4B5FF), Color(0xFF7E5BF2), Color(0xFF5468E8)],
-          stops: [0, .45, 1],
+        fill: LinearGradient(
+          begin: const Alignment(-.6, -1),
+          end: const Alignment(.6, 1),
+          colors: [
+            Color.lerp(MistakeMapDesign.white, MistakeMapDesign.violet, .25)!,
+            MistakeMapDesign.violet,
+            Color.lerp(MistakeMapDesign.violet, MistakeMapDesign.azure, .5)!,
+          ],
+          stops: const [0, .45, 1],
         ),
         ink: MistakeMapDesign.white,
         bordered: false,
@@ -1547,16 +1559,7 @@ class _CardFace extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            gradient: LinearGradient(
-              begin: Alignment(-1, -1),
-              end: Alignment(1, 1),
-              colors: [
-                Color(0xFF253745),
-                MistakeMapDesign.onAccent,
-                Color(0xFF1B2A35),
-              ],
-              stops: [0, .55, 1],
-            ),
+            gradient: MistakeMapDesign.cardFace,
             boxShadow: _cardShadow,
           ),
           child: DefaultTextStyle.merge(
@@ -1593,9 +1596,7 @@ class _CardFace extends StatelessWidget {
                   height: 24,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(5),
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFE9D9A6), Color(0xFFBFA45E)],
-                    ),
+                    gradient: MistakeMapDesign.goldChip,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -2400,7 +2401,7 @@ class _TerminalPainter extends CustomPainter {
         (-62, 40, 0),
       ]).shift(const Offset(0, 10)),
       Paint()
-        ..color = const Color(0x2211212D)
+        ..color = MistakeMapDesign.sombra(0x22)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
     );
 
