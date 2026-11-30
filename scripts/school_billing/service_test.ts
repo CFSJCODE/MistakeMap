@@ -264,7 +264,10 @@ try {
   ok(withoutCnpj.status === "pending" && /CNPJ/.test(withoutCnpj.failure_reason) &&
     withoutCnpj.provider_payment_id === null,
   "cron mantém a fatura sem CNPJ pendente com o motivo, sem cobrança no gateway");
-  const [monthly] = await sql`SELECT status, method, total::float8 AS total, due_date - current_date AS days
+  // Prazo contado da data de São Paulo, como em school_close_month(); com
+  // current_date, num servidor em UTC, faltava 1 dia das 21h às 24h de Brasília.
+  const [monthly] = await sql`SELECT status, method, total::float8 AS total,
+      due_date - (now() at time zone 'America/Sao_Paulo')::date AS days
     FROM public.school_invoices WHERE school_id = ${rede} AND kind = 'monthly'`;
   ok(monthly.status === "awaiting_payment" && monthly.method === "boleto" && monthly.days === 30, "fatura mensal em boleto com 30 dias");
   ok(monthly.total === Math.round(16 * 1940 * 0.8 * 100) / 100 + 18, "valor do fechamento: ativos × preço − 20% + extras");
