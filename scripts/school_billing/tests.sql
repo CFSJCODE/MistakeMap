@@ -161,7 +161,10 @@ select pg_temp.ok((select closed_at is not null from public.school_usage_months
   where month = (public.school_usage_month() - interval '1 month')::date), 'uso do mês congelado');
 select pg_temp.ok((select total from public.school_invoices where kind = 'monthly')
   = round(9.90*1940*0.8, 2) + 45.00 - 15325.20, 'fatura = ativos reais + extras − contratação');
-select pg_temp.ok((select method || '/' || purchase_order || '/' || status || '/' || (due_date - current_date)
+-- O prazo conta da data de São Paulo, como em school_close_month(): com
+-- current_date, num servidor em UTC, das 21h às 24h de Brasília faltava 1 dia.
+select pg_temp.ok((select method || '/' || purchase_order || '/' || status || '/'
+    || (due_date - (now() at time zone 'America/Sao_Paulo')::date)
   from public.school_invoices where kind = 'monthly') = 'boleto/PC-2026-0043/pending/30',
   'fatura usa boleto, pedido de compra e prazo de 30 dias do financeiro');
 select pg_temp.fails($$select public.school_close_month(public.school_usage_month())$$, '22023',
