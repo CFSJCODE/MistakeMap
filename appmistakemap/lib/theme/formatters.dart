@@ -12,17 +12,23 @@ String formatThousands(num value) {
   return buffer.toString();
 }
 
+// Início de fórmula numa planilha, mesmo depois de espaços. É a mesma regra
+// de `csvCell` em `supabase/functions/_shared/platform_contract.ts`.
+final _csvFormula = RegExp(r'^\s*[=+\-@\t\r]');
+
+// Caracteres que só cabem numa célula entre aspas: o separador, as aspas e
+// qualquer quebra de linha (LF, CR sozinho ou CRLF).
+final _csvNeedsQuotes = RegExp(r'[;"\r\n]');
+
 /// Célula de CSV (separador ponto e vírgula, para abrir direto no Excel em
-/// português). Texto que começa com `=`, `+`, `-`, `@` ou tabulação vira texto
-/// com apóstrofo, para um nome vindo do cadastro não virar fórmula na
-/// planilha (proteção contra CSV injection). Em seguida, texto com `;`, `"`
-/// ou quebra de linha embutida é colocado entre aspas, com aspas internas
-/// duplicadas.
+/// português). Texto que começa com `=`, `+`, `-`, `@`, tabulação ou retorno
+/// de carro, mesmo depois de espaços, vira texto com apóstrofo, para um nome
+/// vindo do cadastro não virar fórmula na planilha (proteção contra CSV
+/// injection). Em seguida, texto com `;`, `"` ou quebra de linha embutida
+/// (LF, CR ou CRLF) é colocado entre aspas, com aspas internas duplicadas.
 String csvCell(String value) {
-  final guarded = RegExp(r'^[=+\-@\t\r]').hasMatch(value) ? "'$value" : value;
-  return guarded.contains(';') ||
-          guarded.contains('"') ||
-          guarded.contains('\n')
+  final guarded = _csvFormula.hasMatch(value) ? "'$value" : value;
+  return _csvNeedsQuotes.hasMatch(guarded)
       ? '"${guarded.replaceAll('"', '""')}"'
       : guarded;
 }

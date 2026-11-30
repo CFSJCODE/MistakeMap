@@ -213,6 +213,17 @@ void main() {
       expect(csv[2], endsWith(';Paga;600,00;2026-11-10;2026-11-08;;;123'));
     });
 
+    test('CSV das faturas protege CR, LF e CRLF no pedido de compra', () {
+      for (final separator in ['\r', '\n', '\r\n']) {
+        final pedido = 'PC${separator}12';
+        final financial = _financial();
+        final invoice = (financial['invoices'] as List).first as Map;
+        invoice['purchase_order'] = pedido;
+        final csv = invoicesCsv(FinancialReport.fromJson(financial));
+        expect(csv, contains(';"$pedido";;'));
+      }
+    });
+
     test('resumo para compartilhar', () {
       final s = reportSummary(r);
       expect(s, contains('Alunos ativos no mês: 1.935'));

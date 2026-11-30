@@ -189,6 +189,20 @@ void main() {
       expect(csvCell('Ana; Silva'), '"Ana; Silva"');
       expect(csvCell('Ana "Nina" Silva'), '"Ana ""Nina"" Silva"');
       expect(csvCell('Ana\nSilva'), '"Ana\nSilva"');
+      for (final separator in ['\r', '\n', '\r\n']) {
+        final nome = 'Ana${separator}Silva';
+        final csv = pessoasCsv([
+          PessoaTi.deJson({
+            'user_id': 'a',
+            'email': 'ana@b.dev',
+            'name': nome,
+            'roles': [
+              {'role': 'student', 'status': 'active'},
+            ],
+          }),
+        ]);
+        expect(csv, contains('ana@b.dev;"$nome";'));
+      }
       expect(
         pessoasCsv([
           PessoaTi.deJson({
