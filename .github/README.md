@@ -557,6 +557,8 @@ Próximos passos conhecidos: tela própria para navegar no catálogo e mais tema
 
 ## Histórico recente
 
+A partir da versão 1.0.2, cada versão tem sua própria seção no [`CHANGELOG.md`](../CHANGELOG.md), seguindo [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/) e [SemVer](https://semver.org/lang/pt-BR/) ([`CONTRIBUTING.md`, seção 28](CONTRIBUTING.md#28-commits)). A tabela abaixo cobre o período anterior a essa convenção.
+
 | PR | Entrega |
 |:---:|:---|
 | [#17](https://github.com/CFSJCODE/MistakeMap/pull/17) | Análise da IA gravada como objeto JSON e fallback do Gemini ampliado |
@@ -600,7 +602,7 @@ O MistakeMap nasceu na disciplina **Projeto Integrado I: Desenvolvimento Móvel*
 | **Autores** | **Cláudio Francisco Dos Santos Júnior** · **Lucas Emanuel Simão Silva** |
 | **Orientação** | **Ilo Amy Saldanha Rivero** |
 | **Instituição** | Pontifícia Universidade Católica de Minas Gerais (PUC Minas) |
-| **Versão** | 1.0.0 · novembro de 2026 |
+| **Citação** | Versão 1.0 · agosto de 2026 ([`CITATION.cff`](CITATION.cff); não acompanha a versão do app, veja [`CHANGELOG.md`](../CHANGELOG.md)) |
 
 ---
 

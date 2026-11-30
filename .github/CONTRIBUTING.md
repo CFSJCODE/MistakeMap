@@ -689,17 +689,42 @@ security/rls-attempts
 
 ## 28. Commits
 
-Preferencialmente utilize Conventional Commits.
-
-Exemplos:
+Este repositório segue [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/). O merge de Pull Request é sempre *squash*: a mensagem final na `main` é o título do PR, então o título também precisa seguir o padrão.
 
 ```text
-feat: add offline exercise drafts
-fix: prevent cross-user concept access
-docs: document error event lifecycle
-refactor: isolate review priority service
-test: add mastery decay tests
-security: tighten storage policies
+<tipo>(<escopo opcional>)<!>: <descrição objetiva>
+```
+
+### Tipos
+
+| Tipo | Quando usar |
+|:---|:---|
+| `feat` | funcionalidade nova ou ampliada |
+| `fix` | correção de comportamento |
+| `docs` | só documentação (README, CONTRIBUTING, comentários) |
+| `style` | formatação, sem mudança de comportamento |
+| `refactor` | reorganização de código sem mudar comportamento nem corrigir bug |
+| `perf` | melhoria de performance sem mudar comportamento visível |
+| `test` | só testes |
+| `build` | build, dependências, empacotamento |
+| `ci` | workflows do GitHub Actions |
+| `chore` | manutenção que não encaixa nos tipos acima |
+| `revert` | desfaz um commit anterior |
+
+Use `!` depois do tipo/escopo (`feat(billing)!:`) ou um rodapé `BREAKING CHANGE: <explicação>` quando a mudança quebra compatibilidade (contrato de uma Edge Function, formato salvo no SQLite, uma migration que remove algo). Isso sempre conta como mudança **maior** na versão (veja a seção de SemVer abaixo), mesmo vindo de um `fix`.
+
+### Escopos
+
+Escopo é opcional, fica entre parênteses e nomeia a área que mudou. Os mais usados neste repositório: `app`, `backend`, `frontend`, `ui`, `nav`, `sync`, `escolas`, `equipe`, `perfil`, `sobre`, `database`, `testes`, `ci`, `lgpd`, `design`, `worker`, `ia`, `reversa`, `readme`. Áreas sensíveis como segurança não são um tipo próprio; use o tipo real com o escopo, por exemplo `fix(security): ...`.
+
+### Exemplos
+
+```text
+feat(escolas): adiciona convite por planilha de até 500 linhas
+fix(sync): resolve conflito de exclusão entre dois aparelhos
+docs: documenta o ciclo de vida do error_event
+test: adiciona testes de decaimento de mastery
+feat(billing)!: troca o valor da fatura de centavos para reais
 ```
 
 Commits devem ser:
@@ -709,6 +734,19 @@ Commits devem ser:
 - semanticamente coerentes;
 - sem arquivos gerados desnecessários;
 - sem secrets.
+
+O título do Pull Request é conferido automaticamente contra esse padrão (workflow [`pr-title.yml`](workflows/pr-title.yml)); a checagem ainda não é obrigatória para mesclar.
+
+### Versionamento semântico (SemVer)
+
+A versão do app segue [Semantic Versioning](https://semver.org/lang/pt-BR/): `MAJOR.MINOR.PATCH`. O número de build do Flutter depois do `+` (ex.: o `3` em `1.0.2+3`) é só o instalador nativo e não faz parte do SemVer.
+
+- **Fonte única da versão:** `appmistakemap/pubspec.yaml` (campo `version:`). Quem sobe a versão sobe nela primeiro.
+- **PATCH** (`1.0.2` → `1.0.3`): só `fix`, `perf`, ou qualquer mudança sem `feat` nem quebra de compatibilidade desde a última versão.
+- **MINOR** (`1.0.2` → `1.1.0`): pelo menos um `feat` desde a última versão, sem `BREAKING CHANGE`.
+- **MAJOR** (`1.x.y` → `2.0.0`): qualquer commit com `!` ou rodapé `BREAKING CHANGE` desde a última versão.
+- Ao subir a versão, atualize também `lib/atualizacao/versao_app.dart` (passo a passo em [`ATUALIZACOES.md`](../appmistakemap/ATUALIZACOES.md)) e registre a mudança em [`CHANGELOG.md`](../CHANGELOG.md).
+- `CITATION.cff` tem a própria versão, a do artefato acadêmico citável, e **não** segue esse SemVer nem é atualizada a cada release do app; só muda por decisão explícita dos autores.
 
 ---
 
