@@ -280,7 +280,7 @@ async function diagnostics(
   errorId: string | null = null,
 ) {
   return await sql`SELECT ee.id,ee.attempt_id,s.id AS subject_id,s.name AS subject_name,c.id AS concept_id,c.name AS concept_name,
-    et.name AS category,coalesce(ee.evidence_ref,'') AS evidence,ee.confidence,ee.status,e.prompt_text,c.importance
+    et.name AS category,coalesce(ee.evidence_ref,'') AS evidence,ee.confidence::float8 AS confidence,ee.status,e.prompt_text,c.importance::float8 AS importance
     FROM public.error_events ee JOIN public.attempts a ON a.id=ee.attempt_id AND a.user_id=${user}
     JOIN public.exercises e ON e.id=a.exercise_id JOIN public.subjects s ON s.id=e.subject_id AND s.user_id=${user}
     JOIN public.concepts c ON c.id=ee.concept_id AND c.subject_id=s.id

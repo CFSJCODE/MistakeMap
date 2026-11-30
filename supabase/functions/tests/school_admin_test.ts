@@ -134,6 +134,36 @@ Deno.test("erros do banco viram mensagens públicas", () => {
   assert.equal(databaseError(other), other);
 });
 
+Deno.test("aceite de contrato/LGPD: criar escola sem aceite vira MM412", () => {
+  const recusado = databaseError({
+    code: "MM412",
+    message: "terms_not_accepted",
+  });
+  assert.ok(recusado instanceof PublicError);
+  assert.equal(recusado.status, 403);
+  assert.equal(recusado.code, "terms_not_accepted");
+  assert.match(recusado.publicMessage, /Termos de Uso/);
+});
+
+Deno.test("aceite de contrato/LGPD: ler o documento vigente é uma ação aceita", async () => {
+  const { handler, calls } = setup();
+  const response = await handler(
+    request({ action: "terms_document", user_id: "x" }),
+  );
+  assert.equal(response.status, 200);
+  assert.equal(calls[0].user, USER);
+});
+
+Deno.test("aceite de contrato/LGPD: versão trocada pede nova leitura", () => {
+  const trocada = databaseError({
+    code: "22023",
+    message: "invalid_terms_version",
+  });
+  assert.ok(trocada instanceof PublicError);
+  assert.equal(trocada.status, 400);
+  assert.match(trocada.publicMessage, /foram atualizados/);
+});
+
 // ─── Perfil TI ──────────────────────────────────────────────────────────────
 
 Deno.test("school-admin aceita as ações da TI e planilha maior", async () => {

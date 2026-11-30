@@ -10,6 +10,14 @@ List<StudyJson> studyRows(Object? value) =>
 int _number(Object? value, [int fallback = 0]) =>
     value is num ? value.toInt() : fallback;
 
+/// Colunas `numeric` do Postgres chegam como texto ("1.00") pelo driver da
+/// Edge Function; aceita número ou texto numérico.
+double? _decimal(Object? value) => value is num
+    ? value.toDouble()
+    : value is String
+    ? double.tryParse(value)
+    : null;
+
 class StudyProfile {
   const StudyProfile({
     required this.stage,
@@ -113,7 +121,7 @@ class StudyProgress {
 
   factory StudyProgress.fromJson(StudyJson json) => StudyProgress(
     reviews: _number(json['reviews']),
-    recallRate: (json['recall_rate'] as num?)?.toDouble(),
+    recallRate: _decimal(json['recall_rate']),
     periodDays: _number(json['period_days'], 7),
   );
 
@@ -221,7 +229,7 @@ class StudyDiagnostic {
     evidence: json['evidence'] as String? ?? '',
     prompt: json['prompt_text'] as String? ?? '',
     status: json['status'] as String? ?? 'pending',
-    importance: (json['importance'] as num?)?.toDouble() ?? 1,
+    importance: _decimal(json['importance']) ?? 1,
   );
 
   final String id;

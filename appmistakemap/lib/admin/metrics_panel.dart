@@ -7,6 +7,7 @@ import '../layout/adaptativo.dart';
 import '../school/escola_ui.dart' show AvisoEscola;
 import '../theme/design_tokens.dart';
 import '../theme/esqueleto.dart';
+import '../theme/formatters.dart' show formatThousands;
 import 'metrics_policy.dart';
 import 'network_source.dart';
 import 'free_plan.dart';
@@ -447,8 +448,8 @@ class _AdminMetricsPanelState extends State<AdminMetricsPanel>
     return _card(
       label,
       value == null
-          ? '— / ${bytes ? '$limit GiB' : formatarMilhar(limit)}'
-          : '${bytes ? _bytes(raw as num) : formatarMilhar(value)} / ${bytes ? '$limit GiB' : formatarMilhar(limit)}',
+          ? '— / ${bytes ? '$limit GiB' : formatThousands(limit)}'
+          : '${bytes ? _bytes(raw as num) : formatThousands(value)} / ${bytes ? '$limit GiB' : formatThousands(limit)}',
       progress: value == null
           ? null
           : (value / limit).clamp(0.0, 1.0).toDouble(),
@@ -460,7 +461,7 @@ class _AdminMetricsPanelState extends State<AdminMetricsPanel>
       'gemini-3.8-flash',
       'gemini-3.6-flash',
     ].contains(row['model']);
-    return '${row[key] is num ? formatarMilhar(row[key] as num) : '—'} / ${confirmed ? formatarMilhar(limit) : 'limite não confirmado'}';
+    return '${row[key] is num ? formatThousands(row[key] as num) : '—'} / ${confirmed ? formatThousands(limit) : 'limite não confirmado'}';
   }
 
   String _date(Object? value) {
