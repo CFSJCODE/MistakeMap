@@ -111,6 +111,12 @@ begin
   select id into v from public.schools where name = p_nome;
   if v is null then
     perform pg_temp.como(p_dono);
+    -- Com o aceite de Termos de Uso/LGPD (migration 20261129000000), criar
+    -- escola exige o aceite da versão em vigor. A conta de demonstração, que
+    -- é fictícia, aceita aqui; sem a migration, o passo é pulado.
+    if to_regprocedure('public.accept_terms(text,inet,text)') is not null then
+      execute 'select public.accept_terms(public.current_terms_version())';
+    end if;
     v := public.create_school(p_nome);
     perform pg_temp.como(null);
   end if;

@@ -344,11 +344,16 @@ class _PaginaVidro extends StatelessWidget {
                   onPressed: () => Navigator.of(context).maybePop(),
                 )
               : null,
-          title: Text(
-            titulo,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: context.tipo.subtitle?.copyWith(color: titleBlue),
+          // Uma linha só: com filtro, + e os botões da conta, "Caderno de
+          // erros" quebrava em duas no celular; o título encolhe um pouco.
+          title: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              titulo,
+              maxLines: 1,
+              style: context.tipo.subtitle?.copyWith(color: titleBlue),
+            ),
           ),
           actions: [
             const _IndicadorConexao(),
