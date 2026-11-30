@@ -4,7 +4,9 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../layout/adaptativo.dart';
+import '../school/escola_ui.dart' show AvisoEscola;
 import '../theme/design_tokens.dart';
+import '../theme/esqueleto.dart';
 import '../theme/formatters.dart' show formatThousands;
 import 'metrics_policy.dart';
 import 'network_source.dart';
@@ -46,6 +48,7 @@ class _AdminMetricsPanelState extends State<AdminMetricsPanel>
   Map<String, dynamic>? _snapshot;
   Map<String, dynamic>? _apiSnapshot;
   bool _global = false;
+  bool get _loadingInicial => _busy && _values.isEmpty;
   bool get _active => widget.active && _foreground;
   NetworkKind _connection() => widget.network?.call() ?? currentNetwork();
   DateTime _now() => widget.now?.call() ?? DateTime.now();
@@ -247,19 +250,22 @@ class _AdminMetricsPanelState extends State<AdminMetricsPanel>
             'Próxima consulta: ${_last!.add(MetricsPolicy.interval).hour.toString().padLeft(2, '0')}:${_last!.minute.toString().padLeft(2, '0')}',
           ),
         const SizedBox(height: 16),
-        GradeAdaptativa(
-          larguraMinimaItem: 220,
-          maxColunas: 4,
-          children: [
-            for (final label in [
-              'Total Usuários',
-              'Exercícios Criados',
-              'Tentativas & Envios',
-              'Em processamento',
-            ])
-              _card(label, _values[label]?.toString() ?? '—', valueSize: 28),
-          ],
-        ),
+        if (_loadingInicial)
+          const EsqueletoCartoes(quantidade: 4)
+        else
+          GradeAdaptativa(
+            larguraMinimaItem: 220,
+            maxColunas: 4,
+            children: [
+              for (final label in [
+                'Total Usuários',
+                'Exercícios Criados',
+                'Tentativas & Envios',
+                'Em processamento',
+              ])
+                _card(label, _values[label]?.toString() ?? '—', valueSize: 28),
+            ],
+          ),
         const SizedBox(height: 12),
         Text(
           _global
@@ -267,7 +273,10 @@ class _AdminMetricsPanelState extends State<AdminMetricsPanel>
               : 'Contagens dos registros permitidos à conta pelo servidor. Ausência de acesso ou falha é exibida como —. Envios antigos também podem estar pendentes; este número não confirma que a IA está executando.',
         ),
         if (_error != null)
-          Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!)),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: AvisoEscola(_error!),
+          ),
         const SizedBox(height: 24),
         Text(
           'IA · consumo e resultados',
@@ -474,6 +483,9 @@ class _AdminMetricsPanelState extends State<AdminMetricsPanel>
     return '${(value / (1024 * 1024 * 1024)).toStringAsFixed(2).replaceAll('.', ',')} GiB';
   }
 
+  // Cartão de métrica numa grade (valor grande + barra de progresso
+  // opcional), sem a margem inferior de CartaoEscola — que é feito para
+  // seções inteiras empilhadas, não para uma célula de grade.
   Widget _card(
     String label,
     String value, {

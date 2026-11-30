@@ -110,9 +110,21 @@ class CampoEscola extends StatelessWidget {
 }
 
 class AvisoEscola extends StatelessWidget {
-  const AvisoEscola(this.mensagem, {super.key, this.sucesso = false});
+  const AvisoEscola(
+    this.mensagem, {
+    super.key,
+    this.sucesso = false,
+    this.textoTentarNovo,
+    this.onTentarNovo,
+  });
   final String mensagem;
   final bool sucesso;
+
+  /// Botão de nova tentativa dentro do próprio aviso, para a tela que não
+  /// tem outra ação de recarregar (as que já têm um botão "Atualizar" no
+  /// cabeçalho não precisam destes dois).
+  final String? textoTentarNovo;
+  final VoidCallback? onTentarNovo;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -121,6 +133,9 @@ class AvisoEscola extends StatelessWidget {
       title: Text(sucesso ? 'Pronto' : 'Vamos tentar de novo'),
       content: Text(mensagem),
       severity: sucesso ? InfoBarSeverity.success : InfoBarSeverity.warning,
+      action: textoTentarNovo == null || onTentarNovo == null
+          ? null
+          : Button(onPressed: onTentarNovo, child: Text(textoTentarNovo!)),
     ),
   );
 }

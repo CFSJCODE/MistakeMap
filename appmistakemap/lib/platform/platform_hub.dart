@@ -10,11 +10,13 @@ import 'package:crypto/crypto.dart';
 
 import '../theme/motion.dart';
 import '../about/external_profile.dart' show openLearningLink;
+import '../school/escola_ui.dart' show AvisoEscola, CartaoEscola;
 import '../sync/conexao.dart' show novoUuid;
 import '../teacher/assignment_result_page.dart';
 import '../teacher/class_map_page.dart';
 import '../theme/control_styles.dart';
 import '../theme/design_tokens.dart';
+import '../theme/estado_vazio.dart';
 import 'platform_repository.dart';
 import 'platform_session.dart';
 import 'platform_forms.dart';
@@ -241,23 +243,8 @@ class _PlatformHubPageState extends State<PlatformHubPage> {
     );
   }
 
-  Widget _card(String title, List<Widget> children) => Container(
-    margin: const EdgeInsets.only(bottom: 16),
-    padding: const EdgeInsets.all(24),
-    decoration: BoxDecoration(
-      color: MistakeMapDesign.surface,
-      border: Border.all(color: MistakeMapDesign.border),
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(title, style: Tipo.tituloSecao),
-        const SizedBox(height: 16),
-        ...children,
-      ],
-    ),
-  );
+  Widget _card(String title, List<Widget> children) =>
+      CartaoEscola(titulo: title, children: children);
 
   List<Widget> _library({bool trails = false}) {
     if (trails) {
@@ -281,7 +268,10 @@ class _PlatformHubPageState extends State<PlatformHubPage> {
             ),
           ]),
         if (themes.isEmpty)
-          const Text('Nenhum percurso encontrado para esta busca.'),
+          const EstadoVazio(
+            'Nenhum percurso encontrado para esta busca.',
+            icone: WindowsIcons.search,
+          ),
       ];
     }
     return [
@@ -302,7 +292,10 @@ class _PlatformHubPageState extends State<PlatformHubPage> {
       _button('Buscar no catálogo', _load),
       const SizedBox(height: 24),
       if (_catalog.isEmpty)
-        const Text('Nenhum exercício encontrado. Experimente outro termo.'),
+        const EstadoVazio(
+          'Nenhum exercício encontrado. Experimente outro termo.',
+          icone: WindowsIcons.search,
+        ),
       for (final item in _catalog)
         _card('${item['subject']} · ${item['theme']}', [
           Text(
@@ -407,7 +400,9 @@ class _PlatformHubPageState extends State<PlatformHubPage> {
     ),
     const SizedBox(height: 24),
     if (platformRows(_overview['goals']).isEmpty)
-      const Text('Defina uma prova ou objetivo para organizar sua preparação.'),
+      const EstadoVazio(
+        'Defina uma prova ou objetivo para organizar sua preparação.',
+      ),
     for (final goal in platformRows(_overview['goals']))
       _card('${goal['title']}', [
         Text(
@@ -491,7 +486,7 @@ class _PlatformHubPageState extends State<PlatformHubPage> {
         ),
       ]),
     if (platformRows(_overview['sessions']).isEmpty)
-      const Text('Suas sessões salvas aparecerão aqui.'),
+      const EstadoVazio('Suas sessões salvas aparecerão aqui.'),
   ];
 
   List<Widget> _materials() => [
@@ -685,7 +680,7 @@ class _PlatformHubPageState extends State<PlatformHubPage> {
       for (final assignment in platformRows(_overview['assignments']))
         _assignmentCard(assignment),
       if (platformRows(_overview['classes']).isEmpty)
-        const Text('Entre com um convite para estudar com sua turma.'),
+        const EstadoVazio('Entre com um convite para estudar com sua turma.'),
       for (final feedback in platformRows(_overview['feedback']))
         _card('Orientação do professor · ${feedback['class_title']}', [
           Text('${feedback['session_title']}'),
@@ -783,7 +778,7 @@ class _PlatformHubPageState extends State<PlatformHubPage> {
               ),
               const SizedBox(height: 16),
               if (platformRows(result['students']).isEmpty)
-                const Text('Ainda não há participantes.'),
+                const EstadoVazio('Ainda não há participantes.'),
               for (final (index, student) in platformRows(
                 result['students'],
               ).indexed) ...[
@@ -1134,7 +1129,7 @@ class _PlatformHubPageState extends State<PlatformHubPage> {
         ),
       ]),
     if (_drafts.isEmpty)
-      const Text('Seus exercícios em preparação aparecerão aqui.'),
+      const EstadoVazio('Seus exercícios em preparação aparecerão aqui.'),
   ];
 
   @override
@@ -1181,22 +1176,13 @@ class _PlatformHubPageState extends State<PlatformHubPage> {
                       ],
                     ),
                     const SizedBox(height: 24),
-                    if (_error != null) ...[
-                      InfoBar(
-                        title: const Text('Vamos tentar de novo'),
-                        content: Text(_error!),
-                        severity: InfoBarSeverity.warning,
+                    if (_error != null)
+                      AvisoEscola(
+                        _error!,
+                        textoTentarNovo: 'Atualizar',
+                        onTentarNovo: _load,
                       ),
-                      const SizedBox(height: 16),
-                      _button('Atualizar', _load),
-                    ],
-                    if (_notice != null) ...[
-                      InfoBar(
-                        title: const Text('Concluído'),
-                        content: Text(_notice!),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
+                    if (_notice != null) AvisoEscola(_notice!, sucesso: true),
                     if (_loading)
                       const EsqueletoLista()
                     else
