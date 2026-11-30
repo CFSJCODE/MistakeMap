@@ -11,6 +11,7 @@ import '../school/escola_ui.dart';
 import '../theme/botao_redondo.dart';
 import '../theme/control_styles.dart';
 import '../theme/design_tokens.dart';
+import '../theme/estado_vazio.dart';
 import 'central_equipe_dados.dart';
 
 // ─── Central da Equipe ───────────────────────────────────────────────────────
@@ -595,7 +596,7 @@ class _CentralEquipeState extends State<CentralEquipe> {
             ),
             const SizedBox(height: 12),
             if (porCodigo.isEmpty)
-              const Text('Nenhum erro registrado em 24 horas.')
+              const EstadoVazio('Nenhum erro registrado em 24 horas.')
             else
               for (final e in porCodigo)
                 _LinhaSituacao(
@@ -614,7 +615,7 @@ class _CentralEquipeState extends State<CentralEquipe> {
           subtitulo: 'Os 20 eventos mais novos (guardados por 30 dias).',
           children: [
             if (recentes.isEmpty)
-              const Text('Registro vazio.')
+              const EstadoVazio('Registro vazio.')
             else
               for (final e in recentes)
                 _LinhaSituacao(
@@ -661,7 +662,7 @@ class _CentralEquipeState extends State<CentralEquipe> {
           ),
           const SizedBox(height: 12),
           if (e.total == 0)
-            const Text('Nenhum erro do app no período.')
+            const EstadoVazio('Nenhum erro do app no período.')
           else ...[
             const Text(
               'Por versão',
