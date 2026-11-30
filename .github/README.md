@@ -24,7 +24,7 @@ O **MistakeMap** lê a sua resolução, aponta **onde** e **por que** você erro
 ![Plataformas](https://img.shields.io/badge/Plataformas-Android%20%C2%B7%20Windows%20%C2%B7%20Web-3DDC84?style=flat-square)
 
 ![Status](https://img.shields.io/badge/Status-MVP%20funcional-F59E0B?style=flat-square)
-![Versão](https://img.shields.io/badge/Versão-1.0.0-0A7F5A?style=flat-square)
+![Versão](https://img.shields.io/badge/Versão-1.0.2-0A7F5A?style=flat-square)
 [![Licença](https://img.shields.io/badge/Licença-PolyForm%20Noncommercial%201.0.0-6B7280?style=flat-square)](LICENSE)
 ![PUC Minas](https://img.shields.io/badge/Projeto%20Acadêmico-PUC%20Minas-003B71?style=flat-square)
 
@@ -55,7 +55,7 @@ O MistakeMap trata cada erro como um **dado de aprendizagem**:
 
 - **Estudantes** do ensino fundamental (7º ao 9º ano), do ensino médio, do ensino superior e **autodidatas**: a tela Aprender já organiza as matérias dessas quatro etapas.
 - **Cursos de exatas e engenharias**, onde o erro de procedimento (sinal, unidade, condição de contorno) custa caro e se repete.
-- **Professores, tutores e instituições** (próxima fase): visão agregada dos padrões de erro de uma turma, sempre com compartilhamento explícito e revogável pelo aluno.
+- **Professores**: criam uma turma por código, atribuem exercícios e veem os padrões de erro agregados por conceito, sem identificar nenhum aluno em grupos com menos de 5 respondentes. O aluno decide entrar, decide o que compartilhar e pode sair da turma quando quiser.
 
 ### O que torna o produto diferente
 
@@ -124,6 +124,10 @@ A IA classifica cada ocorrência em uma de **7 categorias**, a mesma usada para 
 | **Vários aparelhos** | Caderno, exercícios e exclusões chegam em tempo real aos outros dispositivos | Supabase Realtime, `lib/sync/caderno_sync.dart` |
 | **Atualização sem reinstalar** | Patches de código pelo Shorebird baixados em segundo plano; versões nativas novas oferecidas em *Sobre o App* a partir do GitHub Releases | `lib/atualizacao/`, [`ATUALIZACOES.md`](../appmistakemap/ATUALIZACOES.md) |
 | **Painel administrativo** | Papéis de usuário, métricas de uso, cotas e consumo da IA por modelo | `lib/admin/` |
+| **Escolas e professores** | Cadastro de escola por convite, perfis de professor e de TI, planilha de convites (1 a 500 linhas) e aceite de Termos de Uso/Privacidade por versão | `lib/school/`, `school-admin` |
+| **Turmas** | Professor cria turma por código, atribui exercícios e acompanha o progresso; o aluno decide entrar e o que compartilhar, e a visão do professor nunca identifica alunos em grupos com menos de 5 | `lib/platform/`, `study-platform` |
+| **Cobrança da escola** | Plano, quem paga, Pix/boleto/cartão e faturas via Asaas, com valor calculado e conferido no banco | `lib/billing/`, `school-billing`, `billing-webhook` |
+| **Privacidade (LGPD)** | Pedido de exclusão da própria conta, com exigência de login recente e execução assíncrona pelo servidor | `study-platform`, `account-data` |
 | **Interface adaptativa** | Celular, tablet, desktop, dobráveis e telas duplas, com navegação própria para cada largura | `lib/layout/` |
 
 ### Plataformas
@@ -202,6 +206,13 @@ flowchart TB
 | `generate-practice` | `POST` | Escolhe os conceitos prioritários e serve o catálogo revisado ou gera exercícios novos, guardando o gabarito fora do alcance do cliente |
 | `study-material` | `POST` | Gera resumo, cartões e quiz da matéria e corrige as respostas do quiz no servidor |
 | `process-batch` | `POST` | Chamado pelo `pg_cron` com segredo próprio; analisa a fila de tentativas pendentes com *lease* e idempotência |
+| `question-bank` | `POST` | Corrige a resposta a uma questão do banco de questões (aba Exercícios) |
+| `review-queue` | `POST` | Agenda de revisão espaçada: perfil, sessão, avaliação (`again`/`hard`/`good`/`easy`), resumo semanal e congelamento de sequência |
+| `school-admin` | `POST` | Cadastro por perfil e escola: convites, papéis de TI, planilha de convites e aceite de Termos/LGPD |
+| `school-billing` | `POST` | Plano, pagador e faturas da escola; valor calculado no banco, gateway (Asaas) isolado atrás de um `PaymentProvider` |
+| `billing-webhook` | `POST` | Recebe os eventos do Asaas e emite, pelo `pg_cron`, as faturas pendentes da escola; sem JWT de usuário |
+| `study-platform` | `POST` | Turmas (criar, entrar, atribuir, progresso agregado), metas de estudo e pedido de exclusão de conta |
+| `account-data` | `POST` | Executa a exclusão de conta pedida pelo aluno, chamado pelo `pg_cron` com segredo próprio |
 | `health` | `GET` | Verifica banco e R2 para o monitor de saúde |
 
 Código compartilhado em `supabase/functions/_shared/`: contrato e validação da IA, HTTP/CORS/autenticação, cliente do provedor, catálogo, orçamento de IA (`claude_budget.ts`) e roteador de modelos (`model_router.ts`).
@@ -361,7 +372,7 @@ Detalhes do esquema local e das versões do banco em [`BANCO_LOCAL.md`](../appmi
 | Caderno e sync | `error_notes`, `notebook_entries`, `deleted_records` |
 | Operação | `profiles`, `ai_daily_usage`, `ai_budget_reservations`, `ai_api_events`, `rate_limits`, `audit_log`, `r2_quota_usage` |
 
-As migrations ficam em [`appmistakemap/database/supabase/migrations/`](../appmistakemap/database/supabase/migrations/) e são **imutáveis**: toda correção vira uma migration nova, aplicada automaticamente no merge do `main`.
+As 60 migrations ficam em [`appmistakemap/database/supabase/migrations/`](../appmistakemap/database/supabase/migrations/) e são **imutáveis**: toda correção vira uma migration nova, aplicada automaticamente no merge do `main`.
 
 ### Segurança e privacidade
 
@@ -419,8 +430,8 @@ O Mapa é uma aba com pilha própria (a barra não some ao navegar dentro dele) 
 
 | Prática | Como é garantida |
 |:---|:---|
-| **Testes do app** | 26 arquivos de teste Flutter (widgets, navegação, layout, banco local, sincronização com SQLite em memória, atualizações, contratos) |
-| **Testes do backend** | 7 suítes `deno test` (contrato da IA, catálogo, orçamento, roteador de modelos, estudo, tópicos de aprendizado, upload) |
+| **Testes do app** | 59 arquivos de teste Flutter (widgets, navegação, layout, banco local, sincronização com SQLite em memória, atualizações, contratos) |
+| **Testes do backend** | 19 suítes `deno test` (contrato da IA, catálogo, orçamento, roteador de modelos, contexto educacional, estudo, marcos de estudo, tópicos de aprendizado, cobrança, turmas, fila de revisão, administração escolar, banco de questões, plataforma do estudante, privacidade/LGPD, telemetria de erros, upload) |
 | **Análise estática** | `flutter analyze` sem avisos e `dart format` obrigatórios; `deno check` nas funções |
 | **Migrations** | Imutáveis, versionadas e aplicadas pelo CI; o histórico do repositório é conferido com o do banco publicado |
 | **Revisão** | PRs pequenos e focados, com revisão automática e checks obrigatórios no `main` |
@@ -433,6 +444,8 @@ O Mapa é uma aba com pilha própria (a barra não some ao navegar dentro dele) 
 | [`shorebird-release.yml`](workflows/shorebird-release.yml) | Manual | Gera o release nativo (APK Android e ZIP Windows) e publica no GitHub Releases |
 | [`shorebird-patch.yml`](workflows/shorebird-patch.yml) | Manual, ou push no `main` que altera `lib/` quando `SHOREBIRD_AUTO_PATCH=true` | Publica um patch de código Dart pelo Shorebird |
 | [`web-deploy-vercel.yml`](workflows/web-deploy-vercel.yml) | Manual (reserva) | Deploy web pela CLI; o caminho normal é a integração Git da Vercel |
+| [`team-app.yml`](workflows/team-app.yml) | Push no `main` que altera o app | Gera e atualiza o "MistakeMap Equipe" (mesmo app, com funções de admin, só para contas `admin`/`developer`), por release nativo ou patch do Shorebird em um app próprio no Shorebird |
+| [`rotate-cron-secret.yml`](workflows/rotate-cron-secret.yml) | Manual | Troca, sem passo manual, o segredo que o `pg_cron` usa para chamar uma Edge Function |
 | [`sync-repository-metadata.yml`](workflows/sync-repository-metadata.yml) | Mudanças em `LICENSE` ou `CITATION.cff` | Garante que as cópias da raiz batem com as de `.github/` |
 
 ---
@@ -562,6 +575,17 @@ Próximos passos conhecidos: tela própria para navegar no catálogo e mais tema
 | [#42](https://github.com/CFSJCODE/MistakeMap/pull/42) · [#46](https://github.com/CFSJCODE/MistakeMap/pull/46) · [#47](https://github.com/CFSJCODE/MistakeMap/pull/47) | Atualização sem reinstalar: patches pelo Shorebird, aviso de release nativo e renovação da chave |
 | [#43](https://github.com/CFSJCODE/MistakeMap/pull/43) · [#45](https://github.com/CFSJCODE/MistakeMap/pull/45) | README reescrito e documentação de todos os provedores de IA |
 | [#44](https://github.com/CFSJCODE/MistakeMap/pull/44) | Tela Aprender, contexto educacional na IA e edições offline preservadas |
+| [#135](https://github.com/CFSJCODE/MistakeMap/pull/135) | Mapa e Estudar redesenhados com a aparência Fluent 2 |
+| [#136](https://github.com/CFSJCODE/MistakeMap/pull/136) · [#137](https://github.com/CFSJCODE/MistakeMap/pull/137) · [#138](https://github.com/CFSJCODE/MistakeMap/pull/138) | Correções de QA independente: resposta numérica do servidor (QA-01), paginação do caderno por `(synced_at, id)` (QA-02) e teste de cobrança instável |
+| [#139](https://github.com/CFSJCODE/MistakeMap/pull/139) · [#140](https://github.com/CFSJCODE/MistakeMap/pull/140) | Testes de banco em instâncias PostgreSQL/PGlite descartáveis, ligados ao `ci.yml` |
+| [#141](https://github.com/CFSJCODE/MistakeMap/pull/141) | Tipografia padronizada e paletas de cor divergentes harmonizadas pelo tema |
+| [#142](https://github.com/CFSJCODE/MistakeMap/pull/142) | Escape de CSV e formatação de milhar unificados (planilha não quebra mais com `;`, aspas ou quebra de linha) |
+| [#143](https://github.com/CFSJCODE/MistakeMap/pull/143) | Mecanismo de aceite de Termos de Uso/Privacidade por versão (LGPD) |
+| [#144](https://github.com/CFSJCODE/MistakeMap/pull/144) | Carregamento, erro e lista vazia padronizados nos painéis administrativos |
+| [#145](https://github.com/CFSJCODE/MistakeMap/pull/145) | Teste de prazo da fatura corrigido para contar pelo fuso de São Paulo |
+| [#146](https://github.com/CFSJCODE/MistakeMap/pull/146) | Legibilidade e acessibilidade da cobrança (contraste do cartão Plus) |
+| [#147](https://github.com/CFSJCODE/MistakeMap/pull/147) | Acessibilidade da entrada e do cadastro (rótulos, nomes para leitor de tela, alvos de toque) |
+| [#148](https://github.com/CFSJCODE/MistakeMap/pull/148) | Sete erros vistos em gravação de demonstração: sugestões, quiz, grafo do Mapa, tema claro/escuro, plural e etapa de estudo |
 
 ---
 
