@@ -1,0 +1,34 @@
+name: Título do Pull Request
+
+# Confere se o título do PR segue Conventional Commits (CONTRIBUTING.md,
+# seção 28). O merge é sempre squash: o título do PR vira a mensagem do
+# commit na main, então ele é o lugar certo para checar o padrão.
+#
+# Não bloqueia nada por padrão: para exigir, adicione "Título do Pull
+# Request / Conventional Commits" em Settings → Branches → Required status
+# checks.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  conventional-commits:
+    name: Conventional Commits
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conferir o título do PR
+        env:
+          TITULO: ${{ github.event.pull_request.title }}
+        run: |
+          padrao='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9_-]+\))?!?: .{1,100}$'
+          echo "Título: $TITULO"
+          if [[ "$TITULO" =~ $padrao ]]; then
+            echo "Título no padrão Conventional Commits."
+          else
+            echo "::error::Título fora do padrão Conventional Commits. Exemplo: 'fix(sync): resolve conflito de exclusão'. Veja .github/CONTRIBUTING.md, seção 28."
+            exit 1
+          fi
