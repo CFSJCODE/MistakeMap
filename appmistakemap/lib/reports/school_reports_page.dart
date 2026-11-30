@@ -12,42 +12,20 @@ import '../theme/design_tokens.dart';
 import '../theme/glass_surface.dart';
 import 'school_reports.dart';
 
-/// Cores dos gráficos: paleta categórica validada (ordem fixa, nunca
-/// ciclada), rampa sequencial azul para intensidade e cores de situação só
+/// Cores dos gráficos, todas do token central: paleta categórica validada
+/// (ordem fixa, nunca ciclada), rampa de intensidade e cores de situação só
 /// com rótulo ao lado.
 abstract final class ReportColors {
-  static const series = [
-    Color(0xFF2A78D6),
-    Color(0xFFEB6834),
-    Color(0xFF1BAF7A),
-  ];
-  static const bar = Color(0xFF2A78D6);
-  static const paid = Color(0xFF0CA30C);
-  static const open = Color(0xFFFAB219);
+  /// Ordem fixa: boleto (azul), cartão (laranja), Pix (verde).
+  static const series = MistakeMapDesign.chartSeries;
+  static const bar = MistakeMapDesign.chartBlue;
+  static const paid = MistakeMapDesign.chartPaid;
+  static const open = MistakeMapDesign.chartOpen;
   static Color get grid => MistakeMapDesign.tom(0x1F);
 
   /// Rampa da intensidade: do mais claro ao mais forte no tema claro; no
   /// escuro, do grafite ao azul claro (o vazio continua sendo o fundo).
-  static List<Color> get ramp =>
-      MistakeMapDesign.escuro ? _rampaEscura : _rampaClara;
-  static const _rampaEscura = [
-    Color(0xFF1A2633),
-    Color(0xFF1B3250),
-    Color(0xFF1D4373),
-    Color(0xFF205796),
-    Color(0xFF2A6FC0),
-    Color(0xFF4C8FE0),
-    Color(0xFF7FB2F0),
-  ];
-  static const _rampaClara = [
-    Color(0xFFF0F5FC),
-    Color(0xFFCDE2FB),
-    Color(0xFF9EC5F4),
-    Color(0xFF6DA7EC),
-    Color(0xFF3987E5),
-    Color(0xFF256ABF),
-    Color(0xFF184F95),
-  ];
+  static List<Color> get ramp => MistakeMapDesign.heatRamp;
 
   /// Passo da rampa para t em 0..1 (0 = sem erro).
   static Color heat(double t) {
@@ -59,7 +37,7 @@ abstract final class ReportColors {
   /// Texto legível sobre a célula.
   static Color heatInk(double t) => MistakeMapDesign.escuro
       ? (t > .7 ? MistakeMapDesign.onAccent : MistakeMapDesign.abyss)
-      : (t > .5 ? const Color(0xFFFFFFFF) : MistakeMapDesign.deep);
+      : (t > .5 ? MistakeMapDesign.white : MistakeMapDesign.deep);
 }
 
 enum ReportSection { pedagogical, financial }
@@ -1088,6 +1066,8 @@ class _MonthAxis extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.clip,
+              // Exceção documentada: rótulo de mês no eixo, uma linha só;
+              // Tipo.legenda (12) corta em telas estreitas.
               style: TextStyle(fontSize: 11, color: MistakeMapDesign.steel),
             ),
           ),
