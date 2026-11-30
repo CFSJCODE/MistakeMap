@@ -332,6 +332,30 @@ abstract final class MistakeMapDesign {
   static const goldLight = Color(0xFFE9D9A6);
   static const goldChip = LinearGradient(colors: [goldLight, gold]);
 
+  /// Face do cartão de crédito desenhado na cobrança: grafite nas duas
+  /// aparências. O cartão é uma ilustração e o texto sobre ele é sempre
+  /// branco, então as tintas do tema não servem aqui ([slate] é clara no
+  /// escuro).
+  static const cardFace = LinearGradient(
+    begin: Alignment(-1, -1),
+    end: Alignment(1, 1),
+    colors: [Color(0xFF253745), onAccent, Color(0xFF1B2A35)],
+    stops: [0, .55, 1],
+  );
+
+  // ─── Gráficos ─────────────────────────────────────────────────────────────
+  // Marcas de gráfico (barras, fatias, legenda). Mais fundas que os acentos
+  // Aurora, que não chegam a 3:1 sobre a superfície clara; iguais nas duas
+  // aparências. Paleta categórica validada: ordem fixa, nunca ciclada.
+  static const chartBlue = Color(0xFF2A78D6);
+  static const chartOrange = Color(0xFFEB6834);
+  static const chartGreen = Color(0xFF1BAF7A);
+  static const chartSeries = [chartBlue, chartOrange, chartGreen];
+
+  /// Situação da fatura nos gráficos, sempre com o rótulo ao lado.
+  static const chartPaid = Color(0xFF0CA30C);
+  static const chartOpen = Color(0xFFFAB219);
+
   // ─── Aurora Glass: hierarquia Fluent + vidro líquido ─────────────────────
   // L0 Mica: o fundo Aurora fixo. L1 Acrílico: cartões e painéis, quase
   // opacos para o texto. L2 Vidro líquido: só o que flutua (navegação, barras).
