@@ -13,6 +13,9 @@ class TelaAprender extends StatefulWidget {
 class _TelaAprenderState extends State<TelaAprender> {
   String _stage = 'fundamental';
   int _grade = 7;
+
+  /// Depois que o aluno escolhe uma etapa aqui, a do perfil não a substitui.
+  bool _etapaEscolhida = false;
   late Future<List<List<Map<String, dynamic>>>> _data = _load();
 
   Future<void> _editPost([Map<String, dynamic>? post]) async {
@@ -63,10 +66,34 @@ class _TelaAprenderState extends State<TelaAprender> {
         .select('id, title, body, category, link_url')
         .order('created_at', ascending: false)
         .limit(30);
+    await _aplicarEtapaDoPerfil();
     return [
       subjects.map((row) => Map<String, dynamic>.from(row)).toList(),
       posts.map((row) => Map<String, dynamic>.from(row)).toList(),
     ];
+  }
+
+  /// Abre na etapa do objetivo de estudo do aluno (Início > Seu objetivo),
+  /// em vez de sempre no 7º ano do fundamental.
+  Future<void> _aplicarEtapaDoPerfil() async {
+    final userId = widget.userId;
+    if (userId == null || _etapaEscolhida) return;
+    try {
+      final perfil = await _db
+          .from('study_profiles')
+          .select('stage')
+          .eq('user_id', userId)
+          .maybeSingle();
+      final etapa = perfil?['stage'];
+      const etapas = {'fundamental', 'medio', 'superior', 'autodidata'};
+      if (_etapaEscolhida || etapa is! String || !etapas.contains(etapa)) {
+        return;
+      }
+      _stage = etapa;
+      _grade = etapa == 'fundamental' ? 7 : 1;
+    } catch (_) {
+      // Sem perfil ou sem rede: fica no padrão.
+    }
   }
 
   @override
@@ -138,7 +165,7 @@ class _TelaAprenderState extends State<TelaAprender> {
                     ComboBoxItem(value: 'medio', child: Text('Ensino Médio')),
                     ComboBoxItem(
                       value: 'superior',
-                      child: Text('Engenharia de Computação'),
+                      child: Text('Ensino Superior'),
                     ),
                     ComboBoxItem(
                       value: 'autodidata',
@@ -148,6 +175,7 @@ class _TelaAprenderState extends State<TelaAprender> {
                   onChanged: (value) {
                     if (value != null) {
                       setState(() {
+                        _etapaEscolhida = true;
                         _stage = value;
                         _grade = value == 'fundamental' ? 7 : 1;
                       });

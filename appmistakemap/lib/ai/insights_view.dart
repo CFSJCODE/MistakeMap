@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../layout/conta.dart' show BotaoConta;
+import '../theme/aparencia_dialogo.dart' show BotaoAparencia;
 import '../theme/botao_redondo.dart';
 import '../theme/design_tokens.dart';
 import '../theme/glass_surface.dart';
@@ -366,6 +367,11 @@ class _ErrorMapViewState extends State<ErrorMapView> {
             dica: 'Atualizar mapa',
             tamanho: 40,
             onPressed: _loading ? null : _reload,
+          ),
+          // Claro/escuro na mesma posição das outras abas.
+          const Padding(
+            padding: EdgeInsetsDirectional.only(start: 4),
+            child: BotaoAparencia(tamanho: 40),
           ),
           // Troca de perfil, aparência e sair, como nas outras abas.
           const Padding(
@@ -754,13 +760,39 @@ class _ConceptGraphState extends State<ConceptGraph> {
   final _transform = TransformationController();
   Size? _viewport;
   double? _canvasSize;
+  double? _nodeHeight;
+  ForceLayout? _fittedLayout;
+
+  /// Enquadra os nós (não o quadro inteiro, que sobra em volta do grafo) e
+  /// não encolhe abaixo de [_escalaLegivel]: num grafo grande os rótulos
+  /// viravam pontos ilegíveis num canto. O restante se vê arrastando.
+  static const _escalaLegivel = .45;
 
   void _fit(Size viewport, double canvasSize) {
+    final points = _layout?.points.values ?? const <Offset>[];
+    var area = Offset.zero & Size(canvasSize, canvasSize);
+    if (points.isNotEmpty) {
+      var minX = double.infinity, minY = double.infinity;
+      var maxX = -double.infinity, maxY = -double.infinity;
+      for (final p in points) {
+        minX = math.min(minX, p.dx);
+        minY = math.min(minY, p.dy);
+        maxX = math.max(maxX, p.dx);
+        maxY = math.max(maxY, p.dy);
+      }
+      // Caixa do nó: 120 de largura, círculo acima e rótulo abaixo do centro.
+      area = Rect.fromLTRB(
+        minX - 72,
+        minY - 42,
+        maxX + 72,
+        maxY + (_nodeHeight ?? 88) - 18,
+      );
+    }
     final scale = math
-        .min(viewport.width / canvasSize, viewport.height / canvasSize)
-        .clamp(.0001, 1.0);
-    final x = (viewport.width - canvasSize * scale) / 2;
-    final y = (viewport.height - canvasSize * scale) / 2;
+        .min(viewport.width / area.width, viewport.height / area.height)
+        .clamp(_escalaLegivel, 1.0);
+    final x = viewport.width / 2 - area.center.dx * scale;
+    final y = viewport.height / 2 - area.center.dy * scale;
     _transform.value = Matrix4.identity()
       ..translateByDouble(x, y, 0, 1)
       ..scaleByDouble(scale, scale, scale, 1);
@@ -814,13 +846,20 @@ class _ConceptGraphState extends State<ConceptGraph> {
         final labelScale = MediaQuery.textScalerOf(context).scale(12) / 12;
         final nodeHeight = 56.0 + 32.0 * math.max(1.0, labelScale);
         final layout = _layoutFor(insights, nodeHeight);
+        _nodeHeight = nodeHeight;
         final points = layout.points;
         final canvasSize = layout.canvasSize;
-        if (_viewport != viewport || _canvasSize != canvasSize) {
+        if (_viewport != viewport ||
+            _canvasSize != canvasSize ||
+            !identical(_fittedLayout, layout)) {
           _viewport = viewport;
           _canvasSize = canvasSize;
+          _fittedLayout = layout;
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _viewport == viewport && _canvasSize == canvasSize) {
+            if (mounted &&
+                _viewport == viewport &&
+                _canvasSize == canvasSize &&
+                identical(_fittedLayout, layout)) {
               _fit(viewport, canvasSize);
             }
           });

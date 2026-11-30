@@ -242,7 +242,22 @@ Deno.test("identifiers and image formats reject malformed input", () => {
     uuid("00000000-0000-4000-8000-000000000001"),
     "00000000-0000-4000-8000-000000000001",
   );
-  for (const id of ["bad", "../../other", 5, null]) {
+  // Ids de seed derivados de md5 (sem versão/variante RFC 4122): o Postgres
+  // aceita e o quiz da conta demo enviava ids assim.
+  assert.equal(
+    uuid("4948abe4-7a66-7dbc-c0f2-b3bb91269bdb"),
+    "4948abe4-7a66-7dbc-c0f2-b3bb91269bdb",
+  );
+  for (
+    const id of [
+      "bad",
+      "../../other",
+      5,
+      null,
+      "4948abe4-7a66-7dbc-c0f2-b3bb91269bd",
+      "g948abe4-7a66-7dbc-c0f2-b3bb91269bdb",
+    ]
+  ) {
     assert.throws(() => uuid(id), PublicError);
   }
   assert.equal(
