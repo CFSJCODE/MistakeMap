@@ -326,7 +326,7 @@ void main() {
     // A escolha vira lista se a fonte do ambiente não couber no carrossel.
     // O teste deve exercitar a seleção nas duas apresentações.
     if (find.byKey(const Key('checkout-plan-list')).evaluate().isNotEmpty) {
-      await _tap(tester, const Key('checkout-plan-gratis'));
+      await _tap(tester, const Key('checkout-plan-free'));
     } else {
       await tester.drag(find.byType(PageView), const Offset(320, 0));
       await tester.pump(const Duration(milliseconds: 900));
