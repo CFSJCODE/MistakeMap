@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+export '../theme/formatters.dart' show formatThousands;
+
 /// Modelos do checkout da escola (plano → confirmação → cobrança → recibo).
 ///
 /// As telas falam só com [CheckoutGateway]. No app, o gateway é o
@@ -496,17 +498,6 @@ String formatBrl(double value) {
   }
   final centavos = (abs % 100).toString().padLeft(2, '0');
   return '${negative ? '-' : ''}R\$ $buffer,$centavos';
-}
-
-/// 1.800 sem depender do pacote intl.
-String formatThousands(int value) {
-  final digits = value.abs().toString();
-  final buffer = StringBuffer(value < 0 ? '-' : '');
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write('.');
-    buffer.write(digits[i]);
-  }
-  return buffer.toString();
 }
 
 String formatDate(DateTime date) =>
