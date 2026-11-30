@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import '../platform/platform_forms.dart' show PlatformCheck;
 import '../layout/adaptativo.dart';
 import '../theme/aparencia_dialogo.dart';
+import '../theme/componentes.dart';
 import '../theme/design_tokens.dart';
+import '../theme/esqueleto.dart';
 import '../theme/glass_surface.dart';
 import 'escola_repositorio.dart';
 import 'escola_ui.dart';
@@ -14,6 +16,24 @@ import 'perfil_modelos.dart';
 // Primeira tela depois de criar a conta. A escolha define o que o app pede em
 // seguida. Professor da escola, coordenação e TI só ganham o papel com
 // convite: quem confere é o servidor (school-admin + trigger do banco).
+
+// Avisos do topo do cartão enquanto o documento não está na tela. Saem
+// sozinhos quando ele chega.
+const _aguardeTermos =
+    'Aguarde os Termos de Uso e a Política de Privacidade carregarem para '
+    'continuar.';
+const _termosSemCarga =
+    'Os Termos de Uso e a Política de Privacidade ainda não foram carregados. '
+    'Toque em "Tentar novamente".';
+
+/// Termos de Uso e Política de Privacidade em vigor, como o servidor devolve
+/// em `terms_document`. O texto mostrado é o da versão que a pessoa aceita.
+typedef _Termos = ({
+  String versao,
+  String titulo,
+  String conteudo,
+  bool aceitos,
+});
 
 class TelaQuemEVoce extends StatefulWidget {
   const TelaQuemEVoce({
@@ -50,6 +70,12 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
   bool _aceite = false;
   String _funcao = 'programacao';
 
+  // Documento em vigor, lido do servidor quando o perfil escolhido cria uma
+  // escola. Nulo enquanto carrega ou quando a leitura falhou.
+  _Termos? _termos;
+  bool _carregandoTermos = false;
+  String? _erroTermos;
+
   final _nascimento = TextEditingController();
   final _codigo = TextEditingController();
   final _codigoTurma = TextEditingController();
@@ -64,14 +90,141 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
     super.dispose();
   }
 
-  void _escolher(PerfilCadastro? perfil) => setState(() {
-    _perfil = perfil;
-    _erro = null;
-    _semConvite = false;
-    _aceite = false;
-    _codigo.clear();
-    _codigoTurma.clear();
-  });
+  void _escolher(PerfilCadastro? perfil) {
+    setState(() {
+      _perfil = perfil;
+      _erro = null;
+      _semConvite = false;
+      _aceite = false;
+      _codigo.clear();
+      _codigoTurma.clear();
+    });
+    _garantirTermos();
+  }
+
+  /// Dono e professor sem convite criam uma escola, e por isso aceitam antes
+  /// os Termos de Uso e a Política de Privacidade.
+  bool get _criaEscola =>
+      _perfil == PerfilCadastro.dono ||
+      (_perfil == PerfilCadastro.professor && _semConvite);
+
+  void _garantirTermos() {
+    if (_criaEscola && _termos == null && !_carregandoTermos) {
+      _carregarTermos();
+    }
+  }
+
+  Future<void> _carregarTermos() async {
+    if (_carregandoTermos) return;
+    setState(() {
+      _carregandoTermos = true;
+      _erroTermos = null;
+    });
+    _Termos? termos;
+    String? erro;
+    try {
+      final r = await widget.repositorio.executar('terms_document');
+      final versao = r['version'], titulo = r['title'], conteudo = r['content'];
+      if (versao is String &&
+          titulo is String &&
+          conteudo is String &&
+          conteudo.trim().isNotEmpty) {
+        termos = (
+          versao: versao,
+          titulo: titulo,
+          conteudo: conteudo,
+          aceitos: r['accepted'] == true,
+        );
+      } else {
+        erro =
+            'Os Termos de Uso e a Política de Privacidade não estão '
+            'disponíveis agora. Tente novamente em instantes.';
+      }
+    } on FalhaEscola catch (falha) {
+      erro = falha.mensagem;
+    } catch (_) {
+      erro =
+          'Não foi possível carregar os Termos de Uso e a Política de '
+          'Privacidade. Tente novamente.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _carregandoTermos = false;
+      _erroTermos = erro;
+      // O aceite marcado valia para o texto que estava na tela: versão nova
+      // (ou leitura que falhou) pede a marcação de novo.
+      if (termos?.versao != _termos?.versao) _aceite = false;
+      _termos = termos;
+      // O aviso de "ainda não carregou" deixa de valer com o documento na
+      // tela.
+      if (termos != null &&
+          (_erro == _aguardeTermos || _erro == _termosSemCarga)) {
+        _erro = null;
+      }
+    });
+  }
+
+  /// O que ainda falta nos termos para [para], ou nulo se está tudo certo.
+  String? _faltaNosTermos(String para) {
+    final termos = _termos;
+    if (termos == null) {
+      return _carregandoTermos ? _aguardeTermos : _termosSemCarga;
+    }
+    if (termos.aceitos || _aceite) return null;
+    return 'Confirme a leitura e o aceite dos Termos de Uso e da Política de '
+        'Privacidade para $para.';
+  }
+
+  /// Registra o aceite da versão que está na tela, uma vez por versão.
+  Future<void> _aceitarTermos(RepositorioEscola repo) async {
+    final termos = _termos;
+    if (termos == null || termos.aceitos) return;
+    await repo.executar('accept_terms', {
+      'version': termos.versao,
+      'accepted': _aceite,
+    });
+    if (!mounted) return;
+    setState(
+      () => _termos = (
+        versao: termos.versao,
+        titulo: termos.titulo,
+        conteudo: termos.conteudo,
+        aceitos: true,
+      ),
+    );
+  }
+
+  Future<void> _lerTermos(_Termos termos) => showDialog<void>(
+    context: context,
+    builder: (dialogo) => ContentDialog(
+      // Largura de leitura do tema: uma coluna de texto corrido, não a
+      // largura de um diálogo de confirmação.
+      constraints: kDefaultContentDialogConstraints.copyWith(
+        maxWidth: Espaco.larguraLeitura,
+      ),
+      content: SingleChildScrollView(
+        // Rola com as setas e Page Down mesmo com o foco no botão Fechar.
+        primary: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // O título rola junto com o texto: no `title` do diálogo ele fica
+            // fixo e, com a fonte ampliada numa tela estreita, toma a altura
+            // toda.
+            SecaoTitulo(termos.titulo, descricao: 'Versão ${termos.versao}'),
+            SelectableText(termos.conteudo, style: Tipo.corpo),
+          ],
+        ),
+      ),
+      actions: [
+        BotaoEscola(
+          'Fechar',
+          principal: true,
+          onPressed: () => Navigator.of(dialogo).pop(),
+        ),
+      ],
+    ),
+  );
 
   Future<void> _continuar() async {
     final perfil = _perfil;
@@ -86,6 +239,13 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
     }
     final codigo = _codigo.text.trim();
     final turma = _codigoTurma.text.trim();
+    final faltaNosTermos = !_criaEscola
+        ? null
+        : _faltaNosTermos(
+            perfil == PerfilCadastro.dono
+                ? 'criar a escola'
+                : 'começar no plano Grátis',
+          );
     final faltando = switch (perfil) {
       PerfilCadastro.estudanteEquipe when codigo.isEmpty =>
         'Informe o código da equipe.',
@@ -99,6 +259,8 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
         'Confirme o termo do responsável para continuar.',
       PerfilCadastro.dono when _nome.text.trim().length < 2 =>
         'Informe o nome da escola.',
+      PerfilCadastro.professor ||
+      PerfilCadastro.dono when faltaNosTermos != null => faltaNosTermos,
       PerfilCadastro.coordenador ||
       PerfilCadastro.ti ||
       PerfilCadastro.financeiro when codigo.isEmpty =>
@@ -130,6 +292,9 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
           }
         case PerfilCadastro.professor:
           if (_semConvite) {
+            // O espaço do plano Grátis é uma escola: o servidor só a cria
+            // com o aceite da versão em vigor.
+            await _aceitarTermos(repo);
             await repo.executar('start_free_teacher', {
               'name': _nome.text.trim(),
             });
@@ -145,6 +310,7 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
             'accepted': _aceite,
           });
         case PerfilCadastro.dono:
+          await _aceitarTermos(repo);
           await repo.executar('create_school', {
             'name': _nome.text.trim(),
             if (_cnpj.text.trim().isNotEmpty) 'cnpj': _cnpj.text.trim(),
@@ -165,6 +331,10 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
       widget.onConcluido(ContextoPerfil.deJson(resposta));
     } on FalhaEscola catch (falha) {
       if (mounted) setState(() => _erro = falha.mensagem);
+      // A recusa pode vir de uma versão publicada depois que o documento
+      // foi lido, mesmo com aceite já registrado: relê sempre, e a versão
+      // nova volta a pedir a marcação.
+      if (mounted && _criaEscola) await _carregarTermos();
     } catch (_) {
       if (mounted) {
         setState(() => _erro = 'Não foi possível concluir. Tente de novo.');
@@ -379,17 +549,24 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
         return [
           PlatformCheck(
             checked: _semConvite,
-            onChanged: (v) => setState(() => _semConvite = v ?? false),
+            onChanged: (v) {
+              setState(() {
+                _semConvite = v ?? false;
+                _aceite = false;
+              });
+              _garantirTermos();
+            },
             content: const Text('Não tenho convite: começar no plano Grátis'),
           ),
           const SizedBox(height: 12),
-          if (_semConvite)
+          if (_semConvite) ...[
             CampoEscola(
               rotulo: 'Nome do seu espaço de turmas',
               controle: _nome,
               dica: 'Ex.: Robótica com a Prof.ª Ana',
-            )
-          else
+            ),
+            ..._aceiteTermos(),
+          ] else
             codigoConvite,
         ];
       case PerfilCadastro.responsavel:
@@ -420,12 +597,72 @@ class _TelaQuemEVoceState extends State<TelaQuemEVoce> {
             teclado: TextInputType.number,
             formatos: [FilteringTextInputFormatter.allow(RegExp(r'[0-9./-]'))],
           ),
+          ..._aceiteTermos(),
         ];
       case PerfilCadastro.coordenador ||
           PerfilCadastro.ti ||
           PerfilCadastro.financeiro:
         return [codigoConvite];
     }
+  }
+
+  /// Aceite dos Termos de Uso e da Política de Privacidade: o documento em
+  /// vigor (título, versão e leitura completa) e a caixa "Li e aceito".
+  List<Widget> _aceiteTermos() {
+    final termos = _termos;
+    if (termos == null) {
+      final erro = _erroTermos;
+      if (erro != null) {
+        return [
+          AvisoEscola(erro),
+          BotaoEscola('Tentar novamente', onPressed: _carregarTermos),
+          const SizedBox(height: Espaco.sm),
+        ];
+      }
+      return const [
+        Esqueleto(
+          rotulo: 'Carregando os Termos de Uso e a Política de Privacidade',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: Espaco.xs,
+            children: [
+              BlocoEsqueleto(fracao: .72, altura: 14),
+              BlocoEsqueleto(fracao: .4, altura: 10),
+              BlocoEsqueleto(altura: Espaco.alvoToque),
+            ],
+          ),
+        ),
+        SizedBox(height: Espaco.sm),
+      ];
+    }
+    return [
+      Text(
+        termos.titulo,
+        style: Tipo.tituloComponente.copyWith(color: MistakeMapDesign.primary),
+      ),
+      const SizedBox(height: Espaco.xxs),
+      Text('Versão ${termos.versao}', style: Tipo.secundario),
+      const SizedBox(height: Espaco.xs),
+      BotaoEscola('Ler o documento', onPressed: () => _lerTermos(termos)),
+      const SizedBox(height: Espaco.xs),
+      if (termos.aceitos)
+        const AvisoEscola(
+          'Você já aceitou esta versão dos Termos de Uso e da Política de '
+          'Privacidade.',
+          sucesso: true,
+        )
+      else ...[
+        PlatformCheck(
+          checked: _aceite,
+          onChanged: (v) => setState(() => _aceite = v ?? false),
+          content: Text(
+            'Li e aceito os Termos de Uso e a Política de Privacidade '
+            '(versão ${termos.versao}).',
+          ),
+        ),
+        const SizedBox(height: Espaco.sm),
+      ],
+    ];
   }
 }
 
