@@ -234,10 +234,15 @@ export function validatePractice(
   }
   return list;
 }
+/**
+ * Aceita qualquer UUID no formato do Postgres (8-4-4-4-12 hexadecimal).
+ * Não exige versão/variante RFC 4122: dados de demonstração e seeds usam ids
+ * derivados de md5, que o banco aceita e o app reenviava como inválidos.
+ */
 export function uuid(value: unknown): string {
   if (
     typeof value !== "string" ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
       .test(value)
   ) throw new PublicError(400, "invalid_id", "Identificador inválido.");
   return value;
