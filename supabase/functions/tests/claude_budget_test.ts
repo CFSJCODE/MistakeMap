@@ -52,7 +52,7 @@ Deno.test("recusa preço vencido, modelo não avaliado ou excesso de entrada", a
       request,
       store,
       count as typeof fetch,
-      Date.parse("2026-12-01T00:00:00Z"),
+      Date.parse("2027-03-01T00:00:00Z"),
     )
   );
   await assert.rejects(() =>

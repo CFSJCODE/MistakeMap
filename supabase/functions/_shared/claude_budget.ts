@@ -6,8 +6,12 @@ const MODEL = "claude-sonnet-5-5";
 const RESERVATION_USD = 1;
 const MAX_INPUT_TOKENS = 100000;
 const MAX_OUTPUT_TOKENS = 16000;
-// Fail closed when the checked pricing must be reviewed.
-const PRICE_VALID_UNTIL = Date.parse("2026-12-01T00:00:00Z");
+// Fail closed when the checked pricing must be reviewed. The $2/$10 per
+// million input/output tokens below (see claudeCharge) were last confirmed
+// against Anthropic's published pricing on 2026-11-30; this date only pushes
+// that checkpoint forward and does not re-verify the figures. Confirm the
+// current price before raising it again.
+const PRICE_VALID_UNTIL = Date.parse("2027-03-01T00:00:00Z");
 
 export interface ClaudeBudgetStore {
   reserve(model: string): Promise<string | null>;
