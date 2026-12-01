@@ -17,6 +17,7 @@ import { env, readLimited, required } from "./ai_http.ts";
 import { technologyLearningContext } from "./educational_context.ts";
 import { learningTopics } from "./learning_topics.ts";
 import { type CatalogRow, pickCatalog } from "./catalog.ts";
+import { errorTypeId } from "./error_types_cache.ts";
 import { aiConfig, structuredResponse } from "./gemini.ts";
 import { type AiTier } from "./model_router.ts";
 
@@ -429,9 +430,8 @@ async function saveAnalysis(
       await tx`INSERT INTO public.exercise_concepts(exercise_id,concept_id) VALUES(${a.exercise_id},${concept.id}) ON CONFLICT DO NOTHING`;
     }
     for (const error of result.errors) {
-      const [category] =
-        await tx`SELECT id FROM public.error_types WHERE name=${error.category}`;
-      if (!category) {
+      const categoryId = await errorTypeId(tx, error.category);
+      if (!categoryId) {
         throw new PublicError(
           503,
           "taxonomy_not_configured",
@@ -439,7 +439,7 @@ async function saveAnalysis(
         );
       }
       await tx`INSERT INTO public.error_events(attempt_id,error_type_id,concept_id,evidence_ref,confidence,status)
-        VALUES(${a.id},${category.id},${conceptIds.get(
+        VALUES(${a.id},${categoryId},${conceptIds.get(
         error.concept,
       )!},${error.evidence},${error.confidence},'pending')`;
     }

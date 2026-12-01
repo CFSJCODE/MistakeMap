@@ -1,6 +1,7 @@
 import type postgres from "postgresjs";
 import { PublicError, uuid } from "./ai_contract.ts";
 import type { Database } from "./ai_service.ts";
+import { errorTypeId } from "./error_types_cache.ts";
 import { freezeStreak, weeklySummary } from "./study_milestones.ts";
 import {
   ACTIONS,
@@ -312,13 +313,12 @@ async function decide(
     const category = p.category ?? String(row.category);
     const importance = p.importance ??
       Math.max(.5, Math.min(2, Number(row.importance)));
-    const [type] =
-      await tx`SELECT id FROM public.error_types WHERE name=${category}`;
-    if (!type) notFound("category");
+    const typeId = await errorTypeId(tx, category);
+    if (!typeId) notFound("category");
     const changed = row.status !== p.decision || row.category !== category ||
       Number(row.importance) !== importance;
     if (changed) {
-      await tx`UPDATE public.error_events SET status=${p.decision},error_type_id=${type.id} WHERE id=${row.id}`;
+      await tx`UPDATE public.error_events SET status=${p.decision},error_type_id=${typeId} WHERE id=${row.id}`;
       await tx`UPDATE public.concepts SET importance=${importance} WHERE id=${row.concept_id} AND subject_id=${row.subject_id}`;
       await tx`INSERT INTO public.error_event_decisions(user_id,error_event_id,decision,category,importance)
         VALUES(${user},${row.id},${p.decision},${category},${importance})`;
