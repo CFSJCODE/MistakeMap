@@ -24,7 +24,7 @@ O **MistakeMap** lê a sua resolução, aponta **onde** e **por que** você erro
 ![Plataformas](https://img.shields.io/badge/Plataformas-Android%20%C2%B7%20Windows%20%C2%B7%20Web-3DDC84?style=flat-square)
 
 ![Status](https://img.shields.io/badge/Status-MVP%20funcional-F59E0B?style=flat-square)
-![Versão](https://img.shields.io/badge/Versão-1.0.2-0A7F5A?style=flat-square)
+![Versão](https://img.shields.io/badge/Versão-1.1.0-0A7F5A?style=flat-square)
 [![Licença](https://img.shields.io/badge/Licença-PolyForm%20Noncommercial%201.0.0-6B7280?style=flat-square)](LICENSE)
 ![PUC Minas](https://img.shields.io/badge/Projeto%20Acadêmico-PUC%20Minas-003B71?style=flat-square)
 
