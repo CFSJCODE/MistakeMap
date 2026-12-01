@@ -62,7 +62,6 @@ import 'platform/platform_hub.dart';
 import 'exercicios/banco_questoes.dart';
 import 'school/escola_repositorio.dart'
     show PreferenciasPerfil, RepositorioEscolaSupabase;
-import 'school/perfil_modelos.dart' show PerfilCadastro;
 import 'theme/aparencia_dialogo.dart' show BotaoAparencia;
 import 'theme/botao_redondo.dart';
 import 'school/porta_perfil.dart';
@@ -1685,38 +1684,12 @@ class _TelaCadastroState extends State<TelaCadastro> {
   late final TeamLoginConfig _equipe =
       widget.equipe ?? TeamLoginConfig.fromEnvironment();
 
-  /// Perfil escolhido em "Já tenho conta: entrar" no "Quem é você?".
-  PerfilCadastro? _perfilPedido;
-
   @override
   void initState() {
     super.initState();
     _senhaFoco.addListener(_mostrarBotaoEntrar);
     _avisarErroAuth();
-    _lerPerfilPedido();
   }
-
-  Future<void> _lerPerfilPedido() async {
-    final pedido = await const PreferenciasPerfil().perfilPedidoNoLogin();
-    if (mounted && pedido != null) setState(() => _perfilPedido = pedido);
-  }
-
-  void _esquecerPerfilPedido() {
-    setState(() => _perfilPedido = null);
-    unawaited(const PreferenciasPerfil().pedirPerfilNoLogin(null));
-  }
-
-  Widget _avisoPerfilPedido(PerfilCadastro perfil) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: InfoBar(
-      key: const ValueKey('login-perfil-pedido'),
-      title: Text('Entrar como ${perfil.titulo.toLowerCase()}'),
-      content: const Text(
-        'Entre com a conta desse perfil. Depois do login o app abre nele.',
-      ),
-      onClose: _esquecerPerfilPedido,
-    ),
-  );
 
   /// Login feito: guarda o contexto de perfis para a porta abrir sem outra
   /// consulta e libera o app. Quem decide o que cada perfil acessa é o
@@ -1905,17 +1878,6 @@ class _TelaCadastroState extends State<TelaCadastro> {
     }
     // Sem rede o servidor não confere papel de escola: offline só abre o
     // modo estudante, que é de toda conta.
-    final pedido = _perfilPedido;
-    if (pedido != null &&
-        pedido != PerfilCadastro.estudante &&
-        pedido != PerfilCadastro.estudanteEquipe) {
-      _snack(
-        'Sem conexão. O perfil "${pedido.titulo}" precisa do servidor para '
-        'conferir o acesso. Sem internet, só dá para entrar como estudante.',
-        erro: true,
-      );
-      return true;
-    }
     _sessaoOffline.value = AppUser(
       id: conta.id,
       email: conta.email,
@@ -2177,8 +2139,6 @@ class _TelaCadastroState extends State<TelaCadastro> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_perfilPedido != null && !_modoCadastro)
-          _avisoPerfilPedido(_perfilPedido!),
         InfoLabel(
           label: 'E-mail',
           labelStyle: context.tipo.bodyStrong?.copyWith(color: contentBlue),

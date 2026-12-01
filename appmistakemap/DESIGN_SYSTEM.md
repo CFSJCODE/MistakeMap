@@ -343,9 +343,11 @@ sessão salva, o app abre direto e fica logado até a pessoa tocar em Sair. A te
 com os 8 perfis saiu. Depois do login, o app abre no último perfil usado (ou no
 do cadastro, na primeira vez) e a troca fica só no botão de conta. Como nada é
 escolhido antes de entrar, não existe mais o erro "Esta conta não tem o
-perfil...". O "Já tenho conta: entrar" do "Quem é você?" continua: o login
-mostra "Entrar como ..." e o app abre nesse perfil se a conta o tiver. Quem
-decide o acesso continua sendo o servidor (RLS e Edge Functions).
+perfil...". O "Já tenho conta: entrar" de cada cartão em "Quem é você?" também
+saiu: era o único resto do padrão antigo (escolher o perfil antes de digitar
+e-mail e senha) e virou um atalho redundante, já que o login sempre abre
+direto no perfil real da conta. Quem decide o acesso continua sendo o
+servidor (RLS e Edge Functions).
 
 ### Visão geral com números
 
