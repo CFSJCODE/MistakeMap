@@ -16,11 +16,12 @@ import 'perfil_modelos.dart';
 import 'quem_e_voce.dart';
 
 // ─── Porta de perfil ─────────────────────────────────────────────────────────
-// Fica entre o login e o app. Conta sem perfil vê "Quem é você?"; quem tem
-// mais de um papel troca no botão de conta do topo; menor sem escola e sem
-// consentimento vê o pedido ao responsável antes de entrar. Sem rede e sem
-// contexto salvo, abre direto o app de estudante (a regra de acesso fica no
-// servidor, então abrir a tela errada não libera nada).
+// Fica entre o login e o app. Conta sem perfil vê "Quem é você?"; menor sem
+// escola e sem consentimento vê o pedido ao responsável antes de entrar. Sem
+// rede e sem contexto salvo, abre direto o app de estudante (a regra de
+// acesso fica no servidor, então abrir a tela errada não libera nada). Cada
+// conta tem o seu próprio perfil: a troca pelo botão de conta só existe no
+// app da Equipe (testes/suporte), nunca para aluno, professor, financeiro...
 
 class PortaDePerfil extends StatefulWidget {
   const PortaDePerfil({
@@ -226,12 +227,16 @@ class _PortaDePerfilState extends State<PortaDePerfil> {
       ],
     );
     // A troca de perfil, a aparência e o sair ficam no botão de conta do
-    // topo de cada tela (sem pedir a senha de novo).
+    // topo de cada tela (sem pedir a senha de novo). Só o app da Equipe
+    // (testes/suporte) pode trocar de perfil pelo botão: cada conta de
+    // verdade (aluno, professor, financeiro...) tem o seu próprio perfil,
+    // sem alternar para outro nem para o de outra unidade.
     return ContaAtual(
       perfis: perfis,
       ativo: ativo,
       onTrocar: _trocar,
       onSair: _sairDoBotao,
+      podeTrocarPerfil: widget.modoEquipe,
       child: pilha,
     );
   }
