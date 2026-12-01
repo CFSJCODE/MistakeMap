@@ -6,6 +6,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/); a
 
 ## [Não lançado]
 
+### Alterado
+
+- Acordeão reutilizável (`ExpandablePanel`) no design system, a partir de tendências de UI de 2026 (#156).
+
+### Desempenho
+
+- Consultas independentes do dashboard do Início rodam em paralelo em vez de uma após a outra; políticas de RLS deixaram de reavaliar `auth.uid()`/`is_admin()` linha a linha; índices novos nas chaves estrangeiras do Mapa, Caderno de Erros, Estudar e Praticar; taxonomia de erros cacheada em memória, usada a cada análise de IA e a cada decisão do estudante (#157).
+
 ## [1.0.2] - 2026-11-30
 
 ### Adicionado
