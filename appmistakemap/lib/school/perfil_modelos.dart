@@ -321,7 +321,15 @@ class ContextoPerfil {
         if (p.papel == pedido) return p;
       }
     }
-    return lista.first;
+    // Quem chega por convite ou planilha não passa por "Quem é você?" e
+    // fica sem `perfil` (o tipo do cadastro): sem preferência salva, o
+    // primeiro login abriria no estudante genérico em vez do papel de
+    // escola de verdade (professor, financeiro...). Evita isso preferindo
+    // um papel de escola ao placeholder de estudante.
+    return lista.firstWhere(
+      (p) => p.papel != 'student',
+      orElse: () => lista.first,
+    );
   }
 
   factory ContextoPerfil.deJson(Map<String, dynamic> j) {

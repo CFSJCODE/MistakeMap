@@ -245,6 +245,26 @@ void main() {
       expect(volta.perfis.map((p) => p.chave), ctx.perfis.map((p) => p.chave));
       expect(volta.perfil, PerfilCadastro.dono);
     });
+
+    test('convite sem cadastro (perfil nulo) abre no papel de escola, não no '
+        'estudante', () {
+      const ctx = ContextoPerfil(
+        papeis: [
+          PapelEscola(
+            escolaId: _escola,
+            escolaNome: 'Escola A',
+            papel: 'finance',
+          ),
+        ],
+      );
+      expect(ctx.perfil, isNull);
+      expect(ctx.perfilInicial(null).papel, 'finance');
+    });
+
+    test('conta individual (só estudante) abre no estudante', () {
+      const ctx = ContextoPerfil();
+      expect(ctx.perfilInicial(null).papel, 'student');
+    });
   });
 
   testWidgets('Quem é você? mostra os 8 perfis e marca os só com convite', (
