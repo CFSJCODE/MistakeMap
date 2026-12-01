@@ -27,6 +27,7 @@ import 'theme/esqueleto.dart';
 import 'theme/glass_surface.dart';
 import 'theme/rolagem.dart';
 import 'theme/motion.dart';
+import 'theme/opening_sequence.dart';
 import 'layout/adaptativo.dart';
 import 'layout/conta.dart';
 import 'layout/navigation_shell.dart';
@@ -1119,7 +1120,10 @@ class MistakeMapApp extends StatelessWidget {
           ),
         );
       },
-      home: AuthGate(studyRepository: studyRepository),
+      home: OpeningSequence(
+        title: kTeamBuild ? 'MistakeMap Equipe' : 'MistakeMap',
+        child: AuthGate(studyRepository: studyRepository),
+      ),
     );
   }
 }
