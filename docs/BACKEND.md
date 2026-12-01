@@ -349,7 +349,10 @@ AI_<ROTA>_PROVIDER / _MODEL     # opcional; rota por tarefa: ANALYSIS, VISION, S
 AI_ROUTING_EVIDENCE             # opcional; JSON com avaliações; escolhe o melhor modelo por tarefa
 AI_CLAUDE_FALLBACK_ENABLED      # opcional; true usa claude-sonnet-5-5 como última reserva
 ANTHROPIC_API_KEY / ANTHROPIC_MODEL / ANTHROPIC_WORKSPACE_ID  # opcionais; Claude (pago, com orçamento)
-OPENROUTER_API_KEY / OPENROUTER_MODEL                         # opcionais; OpenRouter
+OPENROUTER_API_KEY / OPENROUTER_MODEL                         # opcionais; OpenRouter. Com as duas definidas, também vira a
+                                                                # reserva automática e imediata quando toda a cadeia do
+                                                                # Gemini falha, para qualquer plano (sem orçamento, ao
+                                                                # contrário do Claude)
 AI_ANALYSES_PER_DAY             # opcional; 1–50 (padrão 50)
 AI_PRACTICE_PER_DAY             # opcional; 1–10 (padrão 10)
 ALLOWED_ORIGINS                 # opcional; origens web publicadas (loopback é sempre aceito)

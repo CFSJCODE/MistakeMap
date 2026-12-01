@@ -972,6 +972,101 @@ Deno.test("provider network failure produces a sanitized retryable error", async
     { code: "ai_unavailable" },
   );
 });
+const configWithOpenRouter = (name: string) =>
+  ({
+    OPENROUTER_API_KEY: "test-openrouter-key",
+    OPENROUTER_MODEL: "test-openrouter-model:free",
+  }[
+    name
+  ]) ?? config(name);
+Deno.test("toda a cadeia do Gemini falha: o OpenRouter grátis responde na hora, sem erro para o usuário", async () => {
+  const used: string[] = [];
+  const warn = console.warn;
+  const logged: string[] = [];
+  console.warn = (...args: unknown[]) => logged.push(args.join(" "));
+  let result: unknown;
+  try {
+    result = await structuredResponse(
+      { ...options, onModelUsed: (model) => used.push(model) },
+      configWithOpenRouter,
+      fetchMock((url) =>
+        String(url).includes("openrouter.ai")
+          ? new Response(
+            JSON.stringify({
+              choices: [{
+                finish_reason: "stop",
+                message: { content: JSON.stringify(sample()) },
+              }],
+            }),
+          )
+          : (() => {
+            throw new Error("gemini-unreachable");
+          })()
+      ),
+    );
+  } finally {
+    console.warn = warn;
+  }
+  assert.deepEqual(validateAnalysis(result), sample());
+  assert.deepEqual(used, ["openrouter/test-openrouter-model:free"]);
+  assert.ok(logged.some((line) => line.includes("ai_provider_fallback")));
+});
+Deno.test("Gemini e o OpenRouter de reserva falham: erro de sempre, sem mensagem nova", async () => {
+  await assert.rejects(
+    () =>
+      structuredResponse(
+        options,
+        configWithOpenRouter,
+        fetchMock(() => {
+          throw new Error("provider-unreachable");
+        }),
+      ),
+    {
+      code: "ai_unavailable",
+      publicMessage:
+        "A análise demorou ou o serviço está indisponível. Tente novamente.",
+    },
+  );
+});
+Deno.test("sem OPENROUTER_API_KEY/MODEL configurados, a falha do Gemini não tenta outro provedor", async () => {
+  const calls: string[] = [];
+  await assert.rejects(
+    () =>
+      structuredResponse(
+        options,
+        config,
+        fetchMock((url) => {
+          calls.push(String(url));
+          throw new Error("gemini-unreachable");
+        }),
+      ),
+    { code: "ai_unavailable" },
+  );
+  assert.ok(calls.every((url) => !url.includes("openrouter.ai")));
+});
+Deno.test("troca de modelo do Gemini é imediata, sem espera artificial entre tentativas", async () => {
+  const warn = console.warn;
+  console.warn = () => {};
+  const started = performance.now();
+  try {
+    await assert.rejects(
+      () =>
+        structuredResponse(
+          options,
+          config,
+          fetchMock(() => {
+            throw new Error("gemini-unreachable");
+          }),
+        ),
+      { code: "ai_unavailable" },
+    );
+  } finally {
+    console.warn = warn;
+  }
+  // Antes desta mudança, 3 tentativas com espera exponencial (500 ms + 1 s)
+  // levavam pelo menos 1,5 s; agora é só o tempo das chamadas em si.
+  assert.ok(performance.now() - started < 500);
+});
 Deno.test("provider refusals and blocked prompts map to 422 ai_refusal", async () => {
   const text = JSON.stringify(sample());
   const cases = [
