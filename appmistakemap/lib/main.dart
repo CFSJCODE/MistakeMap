@@ -6333,13 +6333,11 @@ class CartaoVersaoApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([
         codigo.estado,
-        codigo.patchAtual,
         nativa.novaVersao,
         nativa.downloadAberto,
         nativa.abrindo,
       ]),
       builder: (context, _) {
-        final patch = codigo.patchAtual.value;
         final nova = nativa.novaVersao.value;
         final jaBaixada =
             nova != null && nativa.downloadAberto.value == nova.build;
@@ -6361,11 +6359,12 @@ class CartaoVersaoApp extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // Só o número semântico (MAJOR.MINOR.PATCH): build e
+                        // patch do Shorebird são detalhe de distribuição, não
+                        // da versão em si, e já aparecem na frase de situação
+                        // abaixo ("em dia", "baixando" etc.).
                         Text(
-                          patch == null
-                              ? 'Versão $versaoApp (build $buildApp)'
-                              : 'Versão $versaoApp (build $buildApp) · '
-                                    'patch $patch',
+                          'Versão $versaoApp',
                           style: context.tipo.bodyStrong?.copyWith(
                             color: MistakeMapDesign.azureInk,
                           ),
