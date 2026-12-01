@@ -230,7 +230,17 @@ async function otherProviderResponse(
         signal: AbortSignal.timeout(65000),
       },
     );
-  } catch {
+  } catch (error) {
+    console.warn(
+      JSON.stringify({
+        event: "ai_provider_retry",
+        provider: config.provider,
+        reason: error instanceof Error ? error.name || "network" : "network",
+        detail: error instanceof Error
+          ? error.message.slice(0, 200)
+          : undefined,
+      }),
+    );
     throw new PublicError(
       502,
       "ai_unavailable",
@@ -282,6 +292,60 @@ async function otherProviderResponse(
     return parsed;
   } catch {
     throw invalid();
+  }
+}
+
+/**
+ * Última tentativa, na hora, quando toda a cadeia do Gemini falha: um
+ * provedor diferente, sem gate de plano (o OpenRouter grátis atende
+ * qualquer nível, ao contrário do Claude, que é pago e só do Escola Plus).
+ * Só roda se `OPENROUTER_API_KEY` e `OPENROUTER_MODEL` já estiverem
+ * configurados; sem isso, devolve `undefined` e o chamador segue para o
+ * erro de sempre — nenhum modelo é adivinhado aqui. Qualquer falha desta
+ * tentativa também devolve `undefined`, silenciosa: quem chama decide o
+ * erro final a partir da falha original do Gemini.
+ */
+async function rescueWithOpenRouter(
+  options: StructuredOptions,
+  get: Environment,
+  fetcher: typeof fetch,
+  budget: ClaudeBudgetStore,
+): Promise<unknown> {
+  const key = get("OPENROUTER_API_KEY")?.trim();
+  const model = get("OPENROUTER_MODEL")?.trim();
+  if (!key || !model) return undefined;
+  try {
+    const result = await otherProviderResponse(
+      {
+        provider: "openrouter",
+        workspaceId: undefined,
+        key,
+        model,
+        fallbackModel: "off",
+        liteModel: "off",
+      },
+      options,
+      fetcher,
+      budget,
+    );
+    // otherProviderResponse() já chama options.onModelUsed com este nome.
+    console.warn(
+      JSON.stringify({
+        event: "ai_provider_fallback",
+        to: "openrouter",
+        model,
+      }),
+    );
+    return result;
+  } catch (error) {
+    console.warn(
+      JSON.stringify({
+        event: "ai_provider_fallback_failed",
+        to: "openrouter",
+        code: error instanceof PublicError ? error.code : "unknown",
+      }),
+    );
+    return undefined;
   }
 }
 
@@ -474,16 +538,19 @@ async function structuredResponseImpl(
           body: requestBody,
         },
       );
-    } catch {
+    } catch (error) {
       if (attempt === models.length - 1) break;
+      // Próximo modelo tem cota própria: troca na hora, sem espera.
       console.warn(
         JSON.stringify({
           event: "ai_provider_retry",
           attempt: attempt + 1,
-          reason: "network",
+          reason: error instanceof Error ? error.name || "network" : "network",
+          detail: error instanceof Error
+            ? error.message.slice(0, 200)
+            : undefined,
         }),
       );
-      await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
       continue;
     }
     if (response.ok) {
@@ -504,7 +571,15 @@ async function structuredResponseImpl(
     );
     await logProviderError(response);
     response = undefined;
-    await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
+    // Próximo modelo tem cota própria: troca na hora, sem espera.
+  }
+
+  if (!response || !response.ok) {
+    if (response) await logProviderError(response);
+    // Toda a cadeia do Gemini falhou: avisa o fato nos logs e tenta na hora
+    // um provedor diferente (grátis, sem gate de plano) antes de desistir.
+    const rescued = await rescueWithOpenRouter(options, get, fetcher, budget);
+    if (rescued !== undefined) return rescued;
   }
 
   if (!response) {
@@ -516,7 +591,6 @@ async function structuredResponseImpl(
   }
 
   if (!response.ok) {
-    await logProviderError(response);
     throw new PublicError(
       response.status === 429 ? 429 : 502,
       response.status === 429 ? "ai_rate_limited" : "ai_unavailable",
