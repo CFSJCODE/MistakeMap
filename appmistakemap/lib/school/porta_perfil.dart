@@ -94,9 +94,6 @@ class _PortaDePerfilState extends State<PortaDePerfil> {
   /// app quando a conta tem dois perfis ou mais.
   late bool _naInicial = widget.onVoltarAoInicio == null;
 
-  /// Perfil pedido no "Já tenho conta: entrar" antes deste login.
-  PerfilCadastro? _pedido;
-
   @override
   void initState() {
     super.initState();
@@ -106,48 +103,15 @@ class _PortaDePerfilState extends State<PortaDePerfil> {
   Future<void> _iniciar() async {
     final salvo = await widget.preferencias.contexto(widget.usuarioId);
     final chave = await widget.preferencias.perfilAtivo(widget.usuarioId);
-    _pedido = await widget.preferencias.perfilPedidoNoLogin();
     if (!mounted) return;
     setState(() {
       _chaveAtiva = chave;
       if (salvo != null) {
         _ctx = salvo;
         _carregado = true;
-        // O contexto salvo veio do servidor no login: já abre no perfil
-        // pedido em "Já tenho conta: entrar", sem passar pelo último usado.
-        _aplicarPedido(salvo);
       }
     });
     await _atualizar();
-  }
-
-  /// Abre o perfil pedido no login, se esta conta o tiver. O pedido é usado
-  /// uma vez só; sem o perfil, a conta abre como sempre.
-  void _aplicarPedido(ContextoPerfil ctx) {
-    final pedido = _pedido;
-    if (pedido == null) return;
-    _pedido = null;
-    unawaited(widget.preferencias.pedirPerfilNoLogin(null));
-    final papel = switch (pedido) {
-      PerfilCadastro.estudante || PerfilCadastro.estudanteEquipe => 'student',
-      _ => pedido.codigo,
-    };
-    for (final p in ctx.perfis) {
-      if (p.papel == papel) {
-        _chaveAtiva = p.chave;
-        _naInicial = false;
-        unawaited(
-          widget.preferencias.guardarPerfilAtivo(widget.usuarioId, p.chave),
-        );
-        return;
-      }
-    }
-  }
-
-  Future<void> _entrarComOutraConta(PerfilCadastro perfil) async {
-    await widget.preferencias.pedirPerfilNoLogin(perfil);
-    final sair = widget.sair ?? () => Supabase.instance.client.auth.signOut();
-    await sair();
   }
 
   Future<void> _atualizar() async {
@@ -157,7 +121,6 @@ class _PortaDePerfilState extends State<PortaDePerfil> {
       setState(() {
         _ctx = ctx;
         _carregado = true;
-        _aplicarPedido(ctx);
       });
       unawaited(widget.preferencias.guardarContexto(widget.usuarioId, ctx));
     } catch (_) {
@@ -211,7 +174,6 @@ class _PortaDePerfilState extends State<PortaDePerfil> {
       return TelaQuemEVoce(
         repositorio: _repo,
         onConcluido: _concluiuCadastro,
-        onEntrarComConta: _entrarComOutraConta,
         rodape: widget.rodapeCadastro,
       );
     }

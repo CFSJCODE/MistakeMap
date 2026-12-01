@@ -845,84 +845,25 @@ void main() {
     },
   );
 
-  testWidgets(
-    'porta: "Já tenho conta: entrar" guarda o perfil e sai; rodapé no fim',
-    (tester) async {
-      var saiu = 0;
-      await _render(
-        tester,
-        PortaDePerfil(
-          usuarioId: _uid,
-          repositorio: _RepoFalso(),
-          estudante: const Text('APP DO ESTUDANTE'),
-          sair: () async => saiu++,
-          rodapeCadastro: const Text('ATUALIZAÇÕES'),
-        ),
-      );
-      expect(find.text('Já tenho conta: entrar'), findsNWidgets(8));
-      expect(find.text('ATUALIZAÇÕES'), findsOneWidget);
-
-      await _tocar(tester, find.byKey(const ValueKey('entrar-teacher')));
-      expect(saiu, 1);
-      expect(
-        await const PreferenciasPerfil().perfilPedidoNoLogin(),
-        PerfilCadastro.professor,
-      );
-    },
-  );
-
-  testWidgets('porta: no formulário do perfil também dá para entrar', (
+  testWidgets('porta: "Quem é você?" não tem mais atalho de login por perfil', (
     tester,
   ) async {
-    var saiu = 0;
     await _render(
       tester,
       PortaDePerfil(
         usuarioId: _uid,
         repositorio: _RepoFalso(),
         estudante: const Text('APP DO ESTUDANTE'),
-        sair: () async => saiu++,
+        rodapeCadastro: const Text('ATUALIZAÇÕES'),
       ),
     );
-    await _tocar(tester, find.text('Dono da escola'));
-    await _tocar(tester, find.text('Já tenho conta de dono da escola: entrar'));
-    expect(saiu, 1);
-    expect(
-      await const PreferenciasPerfil().perfilPedidoNoLogin(),
-      PerfilCadastro.dono,
-    );
-  });
+    // O atalho "Já tenho conta: entrar" saiu: escolher um perfil aqui é
+    // sempre cadastro, nunca login.
+    expect(find.text('Já tenho conta: entrar'), findsNothing);
+    expect(find.text('ATUALIZAÇÕES'), findsOneWidget);
 
-  testWidgets('porta: perfil pedido no login abre direto e é usado uma vez', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({'perfil_pedido_login': 'student'});
-    final repo = _RepoFalso(
-      ctx: const ContextoPerfil(
-        perfil: PerfilCadastro.dono,
-        papeis: [
-          PapelEscola(
-            escolaId: _escola,
-            escolaNome: 'Escola de Robótica',
-            papel: 'owner',
-          ),
-        ],
-      ),
-    );
-    await _render(
-      tester,
-      PortaDePerfil(
-        usuarioId: _uid,
-        repositorio: repo,
-        estudante: const Text('APP DO ESTUDANTE'),
-      ),
-    );
-    // Sem o pedido, o dono abriria no painel da escola.
-    expect(find.text('APP DO ESTUDANTE'), findsOneWidget);
-    expect(find.text('Painel do dono'), findsNothing);
-    expect(await const PreferenciasPerfil().perfilPedidoNoLogin(), isNull);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('perfil_ativo_$_uid'), 'student');
+    await _tocar(tester, find.text('Dono da escola'));
+    expect(find.textContaining('Já tenho conta'), findsNothing);
   });
 
   testWidgets(
