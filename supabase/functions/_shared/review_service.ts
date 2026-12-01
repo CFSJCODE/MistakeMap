@@ -31,10 +31,14 @@ type SessionRow = {
 };
 
 async function getProfile(sql: Queries, user: string) {
-  const [p] = await sql`SELECT stage,daily_minutes,timezone,subject_ids,goal,
-    to_char(exam_date,'YYYY-MM-DD') AS exam_date,reminders_enabled FROM public.study_profiles WHERE user_id=${user}`;
-  const subjects =
-    await sql`SELECT id,name FROM public.subjects WHERE user_id=${user} ORDER BY name LIMIT 200`;
+  // As duas consultas não dependem uma da outra; paralelas, o Postgres de
+  // max:1 conexão (ver database() em ai_service.ts) ainda faz pipeline das
+  // duas no mesmo round trip, em vez de esperar a primeira responder.
+  const [[p], subjects] = await Promise.all([
+    sql`SELECT stage,daily_minutes,timezone,subject_ids,goal,
+      to_char(exam_date,'YYYY-MM-DD') AS exam_date,reminders_enabled FROM public.study_profiles WHERE user_id=${user}`,
+    sql`SELECT id,name FROM public.subjects WHERE user_id=${user} ORDER BY name LIMIT 200`,
+  ]);
   return { profile: p ?? null, subjects };
 }
 
@@ -347,18 +351,25 @@ async function decide(
 async function dashboard(sql: Database, user: string) {
   const { profile } = await getProfile(sql, user);
   const zone = String(profile?.timezone ?? "America/Sao_Paulo");
-  const [counts] = await sql`SELECT
-    (SELECT count(*)::integer FROM public.review_items r JOIN public.error_events ee ON ee.id=r.error_event_id
-      WHERE r.user_id=${user} AND r.active AND ee.status='confirmed' AND r.due_at<=now()) AS due_count,
-    (SELECT count(*)::integer FROM public.error_events ee JOIN public.attempts a ON a.id=ee.attempt_id
-      WHERE a.user_id=${user} AND ee.status='pending') AS pending_diagnostics,
-    (SELECT count(*)::integer FROM public.review_events WHERE user_id=${user}
-      AND (answered_at AT TIME ZONE ${zone})::date=(now() AT TIME ZONE ${zone})::date) AS reviewed_today`;
-  const [progress] = await sql`SELECT count(*)::integer AS reviews,
-    count(*) FILTER(WHERE rating<>'again')::integer AS recalled,
-    count(DISTINCT (answered_at AT TIME ZONE ${zone})::date)::integer AS study_days
-    FROM public.review_events WHERE user_id=${user} AND answered_at>=now()-interval '7 days'`;
-  const current = await sessionView(sql, user, null);
+  // Depois do perfil (só ele dá o fuso), as quatro consultas a seguir são
+  // independentes entre si — nenhuma lê o que a outra grava. Antes rodavam
+  // uma após a outra; isso era o maior custo da tela Início a cada abertura,
+  // retomada ou reconexão (ver carregarEstatisticas/refresh no Flutter).
+  const [[counts], [progress], current, items] = await Promise.all([
+    sql`SELECT
+      (SELECT count(*)::integer FROM public.review_items r JOIN public.error_events ee ON ee.id=r.error_event_id
+        WHERE r.user_id=${user} AND r.active AND ee.status='confirmed' AND r.due_at<=now()) AS due_count,
+      (SELECT count(*)::integer FROM public.error_events ee JOIN public.attempts a ON a.id=ee.attempt_id
+        WHERE a.user_id=${user} AND ee.status='pending') AS pending_diagnostics,
+      (SELECT count(*)::integer FROM public.review_events WHERE user_id=${user}
+        AND (answered_at AT TIME ZONE ${zone})::date=(now() AT TIME ZONE ${zone})::date) AS reviewed_today`,
+    sql`SELECT count(*)::integer AS reviews,
+      count(*) FILTER(WHERE rating<>'again')::integer AS recalled,
+      count(DISTINCT (answered_at AT TIME ZONE ${zone})::date)::integer AS study_days
+      FROM public.review_events WHERE user_id=${user} AND answered_at>=now()-interval '7 days'`,
+    sessionView(sql, user, null),
+    dueItems(sql, user),
+  ]);
   const budget = Number(profile?.daily_minutes ?? 15);
   return {
     profile,
@@ -377,7 +388,7 @@ async function dashboard(sql: Database, user: string) {
       evidence: "self_report",
       period_days: 7,
     },
-    items: await dueItems(sql, user),
+    items,
   };
 }
 
