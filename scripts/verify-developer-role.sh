@@ -11,9 +11,9 @@ tmp="$(mktemp -d)"
 port="${PG_TEST_PORT:-55434}"
 cleanup() { "$bin/pg_ctl" -D "$tmp/data" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$tmp"; }
 trap cleanup EXIT
-"$bin/initdb" -D "$tmp/data" -U postgres -A trust >/dev/null
-"$bin/pg_ctl" -D "$tmp/data" -o "-p $port -k $tmp -c listen_addresses=''" -l "$tmp/log" start >/dev/null
-run() { psql -h "$tmp" -p "$port" -U postgres -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
+"$bin/initdb" -D "$tmp/data" -U postgres -A trust --encoding=UTF8 --locale=C >/dev/null
+"$bin/pg_ctl" -D "$tmp/data" -o "-p $port -c listen_addresses=127.0.0.1 -c unix_socket_directories= -c client_encoding=UTF8" -l "$tmp/log" start >/dev/null
+run() { psql -h 127.0.0.1 -p "$port" -U postgres -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
 run -f "$root/scripts/schools_rls/supabase_stub.sql"
 sed 's/^create extension if not exists "pgcrypto" with schema extensions;//I' \
   "$mig/20260901163259_create_initial_schema.sql" | run

@@ -6,8 +6,14 @@ const MODEL = "claude-sonnet-5-5";
 const RESERVATION_USD = 1;
 const MAX_INPUT_TOKENS = 100000;
 const MAX_OUTPUT_TOKENS = 16000;
-// Fail closed when the checked pricing must be reviewed.
-const PRICE_VALID_UNTIL = Date.parse("2026-12-01T00:00:00Z");
+// Fail closed when the checked pricing must be reviewed. Verified
+// 2026-12-01: $2/$10 per MTok in/out, unchanged since Sonnet 5 (Anthropic
+// pricing page and third-party trackers agree); still well under
+// RESERVATION_USD at the token caps above. Renew this date on each check —
+// do not just push it forward without re-verifying the price. Exported so
+// claude_budget_test.ts can fail in CI before this silently breaks
+// production, instead of after.
+export const PRICE_VALID_UNTIL = Date.parse("2027-01-01T00:00:00Z");
 
 export interface ClaudeBudgetStore {
   reserve(model: string): Promise<string | null>;
