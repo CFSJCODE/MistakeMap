@@ -1209,7 +1209,13 @@ class _AuthGateState extends State<AuthGate> {
           return TelaCadastro(
             erroAuth: snapshot.error,
             rodape: const CartaoVersaoApp(),
-            google: false,
+            // Só desliga na Web: o retorno do OAuth recarrega a página e
+            // cairia de novo no login. No Android, o retorno é por deep
+            // link (io.supabase.mistakemap://login-callback/, registrado
+            // no AndroidManifest), sem recarregar nada. _googleDisponivel
+            // já esconde o botão no Windows, que ainda não tem esse
+            // esquema de URL registrado no sistema.
+            google: !kIsWeb,
             onEntradaLiberada: _atualizar,
           );
         }
@@ -1658,8 +1664,9 @@ class TelaCadastro extends StatefulWidget {
   /// Fica no fim da tela (o app passa a versão e as atualizações).
   final Widget? rodape;
 
-  /// Entrar com o Google. Fica desligado na entrada do app: o retorno do
-  /// OAuth recarrega a página e cairia de novo no login.
+  /// Entrar com o Google. Na entrada do app fica desligado na Web (o
+  /// retorno do OAuth recarrega a página e cairia de novo no login); no
+  /// Windows, quem desliga é [_googleDisponivel], sem URL registrada ainda.
   final bool google;
   const TelaCadastro({
     super.key,
