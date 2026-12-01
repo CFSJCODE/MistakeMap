@@ -326,23 +326,25 @@ void main() {
     expect(find.text('Como você vai entrar?'), findsNothing);
   });
 
-  testWidgets('Login abre o app; perfil que a conta não tem não barra', (
-    tester,
-  ) async {
-    // Pedido do "Já tenho conta: entrar" num perfil que a conta não tem.
-    SharedPreferences.setMockInitialValues({
-      'perfil_pedido_login': 'coordinator',
-    });
-    addTearDown(_auth.signOut);
-    final studyRepository = _repositorioEstudo();
-    addTearDown(studyRepository.dispose);
-    await _renderApp(tester, studyRepository: studyRepository);
-    expect(find.text('Entrar como coordenador'), findsOneWidget);
-    await _entrar(tester);
-    expect(find.byType(TelaNavegacao), findsOneWidget);
-    expect(find.textContaining('Esta conta não tem o perfil'), findsNothing);
-    expect(_auth.currentSession, isNotNull);
-  });
+  testWidgets(
+    'Login abre o app; preferência antiga de perfil pedido é ignorada',
+    (tester) async {
+      // Resto de uma versão antiga do app (atalho "Já tenho conta: entrar",
+      // removido): não deve aparecer nada na tela nem bloquear o login.
+      SharedPreferences.setMockInitialValues({
+        'perfil_pedido_login': 'coordinator',
+      });
+      addTearDown(_auth.signOut);
+      final studyRepository = _repositorioEstudo();
+      addTearDown(studyRepository.dispose);
+      await _renderApp(tester, studyRepository: studyRepository);
+      expect(find.textContaining('Entrar como'), findsNothing);
+      await _entrar(tester);
+      expect(find.byType(TelaNavegacao), findsOneWidget);
+      expect(find.textContaining('Esta conta não tem o perfil'), findsNothing);
+      expect(_auth.currentSession, isNotNull);
+    },
+  );
 
   testWidgets('Sair pelo botão de conta volta ao login', (tester) async {
     addTearDown(_auth.signOut);
