@@ -6,9 +6,24 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/); a
 
 ## [Não lançado]
 
-### Alterado
+## [1.1.0] - 2026-12-01
 
+### Adicionado
+
+- Resposta a falha do modelo de IA: troca imediata para o próximo modelo e, por último, reserva automática no OpenRouter (independente do plano da escola) (#151).
+- Vinheta animada na abertura do app (#155).
 - Acordeão reutilizável (`ExpandablePanel`) no design system, a partir de tendências de UI de 2026 (#156).
+
+### Corrigido
+
+- Prazo do corte de preço do Claude, vencido, e scripts de verificação do banco no Windows (#152).
+- Primeiro login de conta criada por convite/planilha (financeiro, TI etc.) num aparelho novo abria no modo estudante em vez do papel real (#158).
+- Login com Google, que estava desligado em todas as plataformas por um bug só da Web; volta a funcionar no Android (#161).
+
+### Removido
+
+- Atalho "Já tenho conta: entrar" em "Quem é você?", resquício do padrão antigo de escolher o tipo de perfil antes de entrar (#159).
+- Troca de perfil pelo botão de conta fora do app da Equipe: cada conta (aluno, professor, financeiro...) abre só no seu próprio perfil, sem alternar para outro nem para o de outra unidade (#160).
 
 ### Desempenho
 
