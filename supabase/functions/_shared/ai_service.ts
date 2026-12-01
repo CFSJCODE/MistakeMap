@@ -1,9 +1,9 @@
 import postgres from "postgresjs";
 import { AwsClient } from "aws4fetch";
 import {
-  Analysis,
+  type Analysis,
   analysisSchema,
-  Category,
+  type Category,
   imageMime,
   PIPELINE_VERSION,
   practiceSchema,
@@ -40,7 +40,7 @@ export async function withDatabase<T>(
     await sql.end({ timeout: 5 }).catch(() => {});
   }
 }
-type Attempt = {
+export type Attempt = {
   id: string;
   user_id: string;
   subject_id: string;
@@ -207,7 +207,8 @@ function analysisResult(a: Record<string, unknown>) {
     },
   };
 }
-async function claim(sql: Database, a: Attempt) {
+/** Exportado só para teste direto de concorrência/idempotência (claim/busy/retry_limit). */
+export async function claim(sql: Database, a: Attempt) {
   const trace = crypto.randomUUID();
   return await sql.begin(async (tx) => {
     const [locked] =
