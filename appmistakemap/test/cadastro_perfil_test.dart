@@ -763,7 +763,7 @@ void main() {
     expect(find.text('APP DO ESTUDANTE'), findsOneWidget);
   });
 
-  testWidgets('porta: dono abre no painel e troca para estudante no seletor', (
+  testWidgets('porta: dono abre no painel e não pode trocar de perfil', (
     tester,
   ) async {
     final repo = _RepoFalso(
@@ -793,14 +793,57 @@ void main() {
     expect(find.text('Painel do dono'), findsOneWidget);
     expect(find.text('Estudante: 12'), findsOneWidget);
 
-    // A troca fica no botão de conta do topo, sem pedir login de novo.
+    // Fora do app da Equipe, o botão de conta não oferece trocar de perfil
+    // (nem para o estudante, nem para o de outra unidade): cada conta tem
+    // o seu próprio perfil.
     await _tocar(tester, find.byKey(const Key('botao-conta')));
-    expect(find.text('Perfis desta conta'), findsOneWidget);
-    await _tocar(tester, find.byKey(const Key('conta-perfil-student')));
-    expect(find.text('APP DO ESTUDANTE'), findsOneWidget);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('perfil_ativo_$_uid'), 'student');
+    expect(find.text('Perfis desta conta'), findsNothing);
+    expect(find.byKey(const Key('conta-perfil-student')), findsNothing);
   });
+
+  testWidgets(
+    'porta: financeiro não troca para o financeiro de outra unidade',
+    (tester) async {
+      const outraEscola = 'escola-2';
+      final repo = _RepoFalso(
+        ctx: const ContextoPerfil(
+          papeis: [
+            PapelEscola(
+              escolaId: _escola,
+              escolaNome: 'Unidade Centro',
+              papel: 'finance',
+            ),
+            PapelEscola(
+              escolaId: outraEscola,
+              escolaNome: 'Unidade Vale do Ferro',
+              papel: 'finance',
+            ),
+          ],
+        ),
+      );
+      await _render(
+        tester,
+        PortaDePerfil(
+          usuarioId: _uid,
+          repositorio: repo,
+          estudante: const Text('APP DO ESTUDANTE'),
+        ),
+      );
+      expect(find.byType(TelaInicialPerfis), findsOneWidget);
+      await _tocar(
+        tester,
+        find.byKey(const ValueKey('perfil-finance:$_escola')),
+      );
+      expect(find.byType(TelaPainelEscola), findsOneWidget);
+
+      await _tocar(tester, find.byKey(const Key('botao-conta')));
+      expect(find.text('Perfis desta conta'), findsNothing);
+      expect(
+        find.byKey(Key('conta-perfil-finance:$outraEscola')),
+        findsNothing,
+      );
+    },
+  );
 
   testWidgets(
     'porta: "Já tenho conta: entrar" guarda o perfil e sai; rodapé no fim',
@@ -932,6 +975,9 @@ void main() {
       PortaDePerfil(
         usuarioId: _uid,
         repositorio: repo,
+        // A troca pelo botão só existe no app da Equipe; este teste usa a
+        // troca como cenário para a tecla voltar, não para o acesso em si.
+        modoEquipe: true,
         estudante: const Column(
           children: [Text('APP DO ESTUDANTE'), BotaoConta()],
         ),
@@ -979,6 +1025,10 @@ void main() {
             ],
           ),
         ),
+        // A troca pelo botão só existe no app da Equipe; este teste usa a
+        // troca como cenário para o voltar do estudante escondido, não
+        // para o acesso à troca em si.
+        modoEquipe: true,
         // Como o app de estudante numa aba que não é o Início: segura o
         // voltar enquanto está na tela.
         estudante: Builder(

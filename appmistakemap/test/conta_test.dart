@@ -67,34 +67,60 @@ void main() {
     expect(find.text('Sua conta'), findsNothing);
   });
 
-  testWidgets('vários perfis: troca na hora, sem login', (tester) async {
-    PerfilAtivo? trocado;
+  testWidgets('vários perfis sem podeTrocarPerfil: nenhuma troca aparece', (
+    tester,
+  ) async {
     await _render(
       tester,
       ContaAtual(
         perfis: const [estudante, professor],
         ativo: estudante,
-        onTrocar: (p) => trocado = p,
+        onTrocar: (_) {},
         onSair: () async {},
         child: const BotaoConta(),
       ),
     );
-    expect(
-      find.bySemanticsLabel(RegExp('Perfil atual: Estudante')),
-      findsOneWidget,
-    );
     await _tocar(tester, find.byKey(const Key('botao-conta')));
-    expect(find.text('Perfis desta conta'), findsOneWidget);
-    // Papel e escola em linhas separadas: nada corta no celular.
-    expect(find.text('Professor'), findsOneWidget);
-    expect(find.text('Colégio Nexo'), findsOneWidget);
-    // Tocar no perfil atual só fecha.
-    await _tocar(tester, find.byKey(const Key('conta-perfil-student')));
-    expect(trocado, isNull);
-    await _tocar(tester, find.byKey(const Key('botao-conta')));
-    await _tocar(tester, find.byKey(const Key('conta-perfil-teacher:e1')));
-    expect(trocado?.chave, 'teacher:e1');
+    // Cada usuário, funcionário e aluno tem o seu próprio perfil: sem
+    // podeTrocarPerfil (o padrão fora do app da Equipe), não há como
+    // trocar para outro perfil da mesma conta.
+    expect(find.text('Perfis desta conta'), findsNothing);
+    expect(find.text('Professor'), findsNothing);
   });
+
+  testWidgets(
+    'vários perfis com podeTrocarPerfil (app da Equipe): troca na hora, '
+    'sem login',
+    (tester) async {
+      PerfilAtivo? trocado;
+      await _render(
+        tester,
+        ContaAtual(
+          perfis: const [estudante, professor],
+          ativo: estudante,
+          onTrocar: (p) => trocado = p,
+          onSair: () async {},
+          podeTrocarPerfil: true,
+          child: const BotaoConta(),
+        ),
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('Perfil atual: Estudante')),
+        findsOneWidget,
+      );
+      await _tocar(tester, find.byKey(const Key('botao-conta')));
+      expect(find.text('Perfis desta conta'), findsOneWidget);
+      // Papel e escola em linhas separadas: nada corta no celular.
+      expect(find.text('Professor'), findsOneWidget);
+      expect(find.text('Colégio Nexo'), findsOneWidget);
+      // Tocar no perfil atual só fecha.
+      await _tocar(tester, find.byKey(const Key('conta-perfil-student')));
+      expect(trocado, isNull);
+      await _tocar(tester, find.byKey(const Key('botao-conta')));
+      await _tocar(tester, find.byKey(const Key('conta-perfil-teacher:e1')));
+      expect(trocado?.chave, 'teacher:e1');
+    },
+  );
 
   testWidgets('sair pergunta antes e usa o sair da porta', (tester) async {
     var porta = 0;

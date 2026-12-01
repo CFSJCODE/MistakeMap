@@ -20,6 +20,7 @@ class ContaAtual extends InheritedWidget {
     required this.ativo,
     required this.onTrocar,
     required this.onSair,
+    this.podeTrocarPerfil = false,
     required super.child,
   });
 
@@ -30,6 +31,11 @@ class ContaAtual extends InheritedWidget {
   /// Sai da conta sem perguntar (o botão pergunta antes).
   final Future<void> Function() onSair;
 
+  /// Só o app da Equipe deixa trocar entre os perfis da conta: cada
+  /// usuário, funcionário e aluno tem o seu próprio perfil, sem alternar
+  /// para outro (nem o estudante, nem o de outra unidade) depois de entrar.
+  final bool podeTrocarPerfil;
+
   static ContaAtual? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ContaAtual>();
 
@@ -38,7 +44,8 @@ class ContaAtual extends InheritedWidget {
       old.ativo.chave != ativo.chave ||
       old.perfis.length != perfis.length ||
       old.onTrocar != onTrocar ||
-      old.onSair != onSair;
+      old.onSair != onSair ||
+      old.podeTrocarPerfil != podeTrocarPerfil;
 }
 
 /// Um item do menu da conta além de perfis, aparência e sair.
@@ -272,7 +279,9 @@ Future<void> mostrarConta(BuildContext context) {
                 ),
                 const SizedBox(height: Espaco.md),
               ],
-              if (conta != null && perfis.length >= 2) ...[
+              if (conta != null &&
+                  conta.podeTrocarPerfil &&
+                  perfis.length >= 2) ...[
                 Text(
                   'Perfis desta conta',
                   style: Tipo.tituloComponente.copyWith(
