@@ -76,6 +76,7 @@ Em `lib/theme/componentes.dart`:
 | `GrupoLista` + `LinhaLista` | Linhas numa só superfície acrílica, separadas por fio; ícone no acento do destino, título, apoio, valor e seta | Substitui pilhas de cartões; nunca cartão dentro de cartão; linha ≥ 56 dp |
 | `FaixaIndicadores` | Números lado a lado numa superfície; empilham quando a largura dividida pela escala de fonte não comporta | Número com rótulo, nunca só cor |
 | `AvisoLinha` | Aviso curto com ícone (informação ou erro), região viva para leitor de tela | |
+| `ExpandablePanel` (`expandable_panel.dart`) | Acordeão: toque no cabeçalho revela o corpo, seta gira 180°; `card: true` para item solto em `GlassSurface`, senão linha simples dentro de `GrupoLista` | Semântica `expanded`; some a animação com movimento reduzido, nunca `Duration.zero` em `AnimatedSize` |
 
 Os componentes antigos (`GlassSurface`, `GlassIconTile`, `GradientBar`,
 `GlassSegmented`, `MistakeMapButton`) continuam a base; os novos são
