@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import {
   type ClaudeBudgetStore,
   claudeCharge,
+  PRICE_VALID_UNTIL,
   reserveClaude,
 } from "../_shared/claude_budget.ts";
 import { PublicError } from "../_shared/ai_contract.ts";
@@ -52,7 +53,7 @@ Deno.test("recusa preço vencido, modelo não avaliado ou excesso de entrada", a
       request,
       store,
       count as typeof fetch,
-      Date.parse("2026-12-01T00:00:00Z"),
+      PRICE_VALID_UNTIL,
     )
   );
   await assert.rejects(() =>
@@ -75,6 +76,14 @@ Deno.test("recusa preço vencido, modelo não avaliado ou excesso de entrada", a
         )) as typeof fetch,
       now,
     )
+  );
+});
+
+Deno.test("o preço verificado ainda não venceu (renove PRICE_VALID_UNTIL em claude_budget.ts antes de empurrar esta data)", () => {
+  assert.ok(
+    PRICE_VALID_UNTIL > Date.now(),
+    "PRICE_VALID_UNTIL já passou: reserveClaude está recusando toda reserva " +
+      "em produção. Confira o preço atual do Claude Sonnet 5.5 e avance a data.",
   );
 });
 
