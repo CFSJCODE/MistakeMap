@@ -281,6 +281,10 @@ const MESSAGES: Record<string, string> = {
     "Este convite já foi revogado ou usado. Atualize a lista e gere um novo.",
   not_found: "Não encontrado. Atualize a lista e tente de novo.",
   school_member_immutable: "Troca de papel exige um convite novo.",
+  school_role_conflict:
+    "Financeiro e aluno não podem ser a mesma conta. Use outro e-mail para este convite.",
+  school_role_other_unit:
+    "Esta conta já tem este papel em outra escola fora da mesma rede. Use outro e-mail para este convite.",
   terms_not_accepted:
     "Para criar uma escola, você precisa aceitar os Termos de Uso e a Política de Privacidade. Leia os termos e marque a caixa de aceite antes de continuar.",
   invalid_terms_version:

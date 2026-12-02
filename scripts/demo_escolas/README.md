@@ -21,8 +21,8 @@ A Rede Nexo segue o organograma de uma rede tipo SESI/SENAI/FIEMG e os regimento
 |---|---|---|---|
 | Sede | Diretora Regional | dono | as duas unidades |
 | Sede | Superintendente de Educação | coordenação | as duas unidades |
-| Sede | Gerente Geral de TI | TI | as duas unidades |
-| Sede | Gerente de Finanças e Controle (paga) | financeiro | as duas unidades |
+| Sede | Gerente Geral de TI | TI | só a Unidade Centro |
+| Sede | Gerente de Finanças e Controle (paga) | financeiro | só a Unidade Vale do Ferro |
 | Sede | Analista de Suprimentos, Compras e Contratos | financeiro | as duas unidades |
 | Unidade Vale do Ferro | Diretor, Coordenadora Pedagógica, Orientadora Educacional, Coord. Administrativo-Financeiro, Secretário Escolar | dono, coordenação, coordenação, financeiro, TI | só a unidade |
 | Unidade Centro | Gerente da Unidade, Coordenador de Educação, Coord. Administrativo-Financeiro, Secretária Acadêmica, 2 instrutores, 10 alunos, 1 responsável | dono, coordenação, financeiro, TI, professor, estudante, responsável | só a unidade |
