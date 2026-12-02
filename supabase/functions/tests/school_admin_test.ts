@@ -130,6 +130,19 @@ Deno.test("erros do banco viram mensagens públicas", () => {
   const minor = databaseError({ code: "MM403", message: "guardian_minor" });
   assert.ok(minor instanceof PublicError);
   assert.match(minor.publicMessage, /maior de idade/);
+  const conflict = databaseError({
+    code: "MM409",
+    message: "school_role_conflict",
+  });
+  assert.ok(conflict instanceof PublicError);
+  assert.equal(conflict.status, 409);
+  assert.match(conflict.publicMessage, /Financeiro e aluno/);
+  const otherUnit = databaseError({
+    code: "MM409",
+    message: "school_role_other_unit",
+  });
+  assert.ok(otherUnit instanceof PublicError);
+  assert.match(otherUnit.publicMessage, /fora da mesma rede/);
   const other = new Error("boom");
   assert.equal(databaseError(other), other);
 });

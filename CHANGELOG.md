@@ -6,6 +6,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/); a
 
 ## [Não lançado]
 
+### Adicionado
+
+- Redes de escolas: unidades de uma mesma rede (ex.: Rede Nexo) ficam agrupadas no banco.
+
+### Corrigido
+
+- O banco passa a recusar financeiro e aluno na mesma conta, e papel de gestão (dono, coordenação, TI, financeiro) repetido em escola fora da mesma rede; antes só a tela escondia a troca (#160).
+
 ## [1.1.0] - 2026-12-01
 
 ### Adicionado

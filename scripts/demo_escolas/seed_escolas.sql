@@ -370,6 +370,22 @@ begin
   volt := pg_temp.escola(pg_temp.u('VOLT_DONO'), 'Oficina Volt — Robótica e Eletrônica (demonstração)');
   vf := pg_temp.escola(pg_temp.u('NEXO_DIRETORIA'), 'Colégio Nexo — Unidade Vale do Ferro (demonstração)');
   centro := pg_temp.escola(pg_temp.u('NEXO_DIRETORIA'), 'Colégio Nexo — Unidade Centro (demonstração)');
+  -- As duas unidades formam a Rede Nexo (migration 20261202070000): só dentro
+  -- da mesma rede uma conta repete papel de gestão em outra unidade.
+  if to_regclass('public.school_networks') is not null then
+    execute $n$
+      with r as (
+        insert into public.school_networks(name)
+        select 'Rede Nexo de Educação Tecnológica (demonstração)'
+        where not exists(select 1 from public.school_networks
+                         where name = 'Rede Nexo de Educação Tecnológica (demonstração)')
+        returning id)
+      update public.schools set network_id = coalesce(
+          (select id from r),
+          (select id from public.school_networks
+           where name = 'Rede Nexo de Educação Tecnológica (demonstração)'))
+       where id in ($1, $2)$n$ using vf, centro;
+  end if;
   update public.schools set plan = 'escola', billing_cycle = 'monthly', status = 'active',
          created_at = least(created_at, now() - interval '7 months') where id = volt;
   update public.schools set plan = 'escola', billing_cycle = 'annual', status = 'active',
@@ -402,15 +418,20 @@ begin
 
   -- ── Papéis: Rede Nexo, como no organograma de uma rede tipo SESI/SENAI ──
   -- Departamento Regional (sede): Diretoria Regional, Superintendência de
-  -- Educação, Gerência de TI, Finanças e Suprimentos atuam nas duas unidades.
+  -- Educação e Suprimentos atuam nas duas unidades. Desde 02/12/2026 (pedido
+  -- do Cláudio: cada pessoa no próprio perfil) a Gerência de TI fica só no
+  -- Centro e a Gerência de Finanças só na Vale do Ferro.
   -- Cada unidade tem direção/gerência própria, coordenação pedagógica,
   -- núcleo administrativo-financeiro e secretaria escolar.
   foreach t in array array[vf, centro] loop
     perform pg_temp.papel(t, pg_temp.u('NEXO_DIRETORIA'), pg_temp.u('NEXO_SUPERINTENDENCIA'), 'coordinator');
-    perform pg_temp.papel(t, pg_temp.u('NEXO_DIRETORIA'), pg_temp.u('NEXO_TI'), 'it_admin');
-    perform pg_temp.papel(t, pg_temp.u('NEXO_DIRETORIA'), pg_temp.u('NEXO_FINANCEIRO'), 'finance');
     perform pg_temp.papel(t, pg_temp.u('NEXO_DIRETORIA'), pg_temp.u('NEXO_SUPRIMENTOS'), 'finance');
   end loop;
+  delete from public.school_members
+   where (school_id = vf and user_id = pg_temp.u('NEXO_TI') and role = 'it_admin')
+      or (school_id = centro and user_id = pg_temp.u('NEXO_FINANCEIRO') and role = 'finance');
+  perform pg_temp.papel(centro, pg_temp.u('NEXO_DIRETORIA'), pg_temp.u('NEXO_TI'), 'it_admin');
+  perform pg_temp.papel(vf, pg_temp.u('NEXO_DIRETORIA'), pg_temp.u('NEXO_FINANCEIRO'), 'finance');
   perform pg_temp.papel(vf, pg_temp.u('NEXO_DIRETORIA'), pg_temp.u('NEXO_VF_DIRETOR'), 'owner');
   perform pg_temp.papel(vf, pg_temp.u('NEXO_VF_DIRETOR'), pg_temp.u('NEXO_VF_COORDENACAO'), 'coordinator');
   perform pg_temp.papel(vf, pg_temp.u('NEXO_VF_DIRETOR'), pg_temp.u('NEXO_VF_ORIENTACAO'), 'coordinator');
