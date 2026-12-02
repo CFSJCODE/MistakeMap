@@ -18,6 +18,7 @@ class AppNavigationShell extends StatelessWidget {
     this.onStudy,
     this.studySelected = false,
     this.onAnalysis,
+    this.onRobotics,
     required this.hasAdmin,
     this.extraLabel = 'Administração',
     this.extraShortLabel = 'Admin',
@@ -30,6 +31,9 @@ class AppNavigationShell extends StatelessWidget {
   /// barra do iOS 26); no trilho, o primeiro controle, no lugar do FAB do
   /// NavigationRail do Material 3.
   final VoidCallback? onAnalysis;
+
+  /// Entrada da equipe, somente quando o perfil de estudante participa dela.
+  final VoidCallback? onRobotics;
 
   /// Destino atual. Tocar de novo no destino atual também chama
   /// [onSelected], para a página voltar à raiz.
@@ -331,6 +335,7 @@ class AppNavigationShell extends StatelessWidget {
   /// Ação do trilho que abre uma página em vez de trocar de aba.
   Widget _railAction(
     BuildContext context, {
+    Key? key,
     required IconData icon,
     required String label,
     required VoidCallback onPressed,
@@ -340,6 +345,7 @@ class AppNavigationShell extends StatelessWidget {
     context,
     false,
     Button(
+      key: key,
       style: _style(false),
       onPressed: onPressed,
       child: _NavigationHoverInk(
@@ -472,6 +478,19 @@ class AppNavigationShell extends StatelessWidget {
           const SizedBox(height: 8),
         ],
         _destination(context, 3, compact: false),
+        if (onRobotics != null) ...[
+          const SizedBox(height: 24),
+          _section('ROBÓTICA'),
+          _railAction(
+            context,
+            key: const ValueKey('navigation-robotics'),
+            icon: WindowsIcons.robot,
+            label: 'Robótica',
+            onPressed: onRobotics!,
+            accent: MistakeMapDesign.aqua,
+            ink: MistakeMapDesign.aquaInk,
+          ),
+        ],
         const SizedBox(height: 24),
         // Aparência, Sobre e Sair ficam no botão de conta, no topo.
         if (hasAdmin) ...[
@@ -513,6 +532,10 @@ class AppNavigationShell extends StatelessWidget {
               accent: MistakeMapDesign.violet,
               child: _studyTab(context),
             ),
+            const SizedBox(height: 8),
+          ],
+          if (onRobotics != null) ...[
+            _roboticsTab(context),
             const SizedBox(height: 8),
           ],
           if (hasAdmin)
@@ -592,7 +615,8 @@ class AppNavigationShell extends StatelessWidget {
   /// de conta, no topo. Cada entrada é um índice de destino ou um atalho
   /// negativo.
   static const _studySlot = -3;
-  static const _barSlots = [0, 1, 2, _studySlot, 3];
+  static const _roboticsSlot = -4;
+  static const _barSlots = [0, 1, 2, _studySlot, 3, _roboticsSlot];
 
   /// Barra inferior de ponta a ponta, no modelo do NavigationBar do
   /// Material 3 com o vidro do app: fatias iguais para todos os botões, a
@@ -601,7 +625,9 @@ class AppNavigationShell extends StatelessWidget {
   Widget _bottomBar(BuildContext context) {
     final slots = [
       for (final slot in _barSlots)
-        if (!(slot == _studySlot && onStudy == null)) slot,
+        if (!(slot == _studySlot && onStudy == null) &&
+            !(slot == _roboticsSlot && onRobotics == null))
+          slot,
     ];
     // Administração (índice 4) abre pelo botão de conta: nenhuma fatia fica
     // marcada.
@@ -652,6 +678,7 @@ class AppNavigationShell extends StatelessWidget {
                       Expanded(
                         child: switch (slot) {
                           _studySlot => _studyTab(context),
+                          _roboticsSlot => _roboticsTab(context),
                           _ => _destination(context, slot, compact: true),
                         },
                       ),
@@ -697,6 +724,17 @@ class AppNavigationShell extends StatelessWidget {
     accent: MistakeMapDesign.violet,
     ink: MistakeMapDesign.violetInk,
     onPressed: onStudy,
+  );
+
+  Widget _roboticsTab(BuildContext context) => _actionTab(
+    context,
+    key: const ValueKey('navigation-robotics'),
+    icon: WindowsIcons.robot,
+    label: 'Robótica',
+    tooltip: 'Abrir minha equipe de robótica',
+    accent: MistakeMapDesign.aqua,
+    ink: MistakeMapDesign.aquaInk,
+    onPressed: onRobotics,
   );
 
   /// Um atalho como fatia da barra: mesmo tamanho dos destinos, mas sem

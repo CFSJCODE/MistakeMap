@@ -11,7 +11,13 @@ import {
   INVITE_ROLES_BY_PERSONA,
   memberStatus,
   persona,
+  roboticsCompetition,
+  roboticsEventKind,
+  roboticsNumber,
+  roboticsTimestamp,
   shortCode,
+  validateRoboticsFllRubricScore,
+  validateRoboticsFllScoresForCompetition,
 } from "../_shared/school_admin_contract.ts";
 import {
   authRecovery,
@@ -110,6 +116,94 @@ Deno.test("códigos: convite curto e código de turma", () => {
   assert.equal(classOrInviteCode({ code: "XK7P2M9QRT4W" }).kind, "invite");
 });
 
+Deno.test("dados de robótica: tipos, nota e data têm validação estrita", () => {
+  assert.equal(roboticsEventKind({ kind: "competition" }), "competition");
+  assert.equal(roboticsCompetition({ competition: "fll" }), "fll");
+  assert.equal(roboticsCompetition({}), null);
+  assert.equal(roboticsNumber({ score: "42.5" }, "score", 0), 42.5);
+  assert.equal(
+    roboticsTimestamp({ starts_at: "2026-12-10T18:00:00-03:00" }, "starts_at"),
+    "2026-12-10T21:00:00.000Z",
+  );
+  for (const action of [
+    () => roboticsEventKind({ kind: "exam" }),
+    () => roboticsCompetition({ competition: "unknown" }),
+    () => roboticsNumber({ score: Number.NaN }, "score", 0),
+    () => roboticsNumber({ score: -1 }, "score", 0),
+    () => roboticsTimestamp({ starts_at: "10/12/2026" }, "starts_at"),
+  ]) {
+    assert.throws(action, PublicError);
+  }
+});
+
+Deno.test("rubrica FLL: níveis de 1 a 4 com máximo 4", () => {
+  for (const score of [1, 2, 3, 4]) {
+    assert.doesNotThrow(() =>
+      validateRoboticsFllRubricScore({
+        criterion: "Design do Robô · Estratégia",
+        score,
+        max_score: 4,
+      })
+    );
+  }
+  for (const criterion of [
+    "Desafio do Robô · Execução das missões",
+    "Core Values · Descoberta",
+    "Projeto de Inovação · Impacto",
+    "Design do Robô · Estratégia",
+  ]) {
+    assert.doesNotThrow(() =>
+      validateRoboticsFllRubricScore({ criterion, score: 1, max_score: 4 })
+    );
+    assert.throws(() =>
+      validateRoboticsFllRubricScore({ criterion, score: 0, max_score: 4 }),
+      PublicError,
+    );
+  }
+  for (
+    const invalid of [
+      { score: 0, max_score: 4 },
+      { score: 5, max_score: 4 },
+      { score: 2.5, max_score: 4 },
+      { score: 3, max_score: 5 },
+    ]
+  ) {
+    assert.throws(() =>
+      validateRoboticsFllRubricScore({
+        criterion: "Core Values · Descoberta",
+        ...invalid,
+      }), PublicError);
+  }
+  assert.doesNotThrow(() =>
+    validateRoboticsFllRubricScore({
+      criterion: "Pontuação manual",
+      score: 18,
+      max_score: 20,
+    })
+  );
+});
+
+Deno.test("evento não pode virar FLL com níveis incompatíveis já gravados", () => {
+  const scores = [{
+    criterion: "Desafio do Robô · Execução das missões",
+    score: 0,
+    max_score: 4,
+  }];
+  assert.doesNotThrow(() =>
+    validateRoboticsFllScoresForCompetition("obr", scores)
+  );
+  assert.throws(() =>
+    validateRoboticsFllScoresForCompetition("fll", scores), PublicError
+  );
+  assert.doesNotThrow(() =>
+    validateRoboticsFllScoresForCompetition("fll", [{
+      criterion: "Desafio do Robô · Execução das missões",
+      score: 1,
+      max_score: 4,
+    }])
+  );
+});
+
 Deno.test("CNPJ: dígitos verificadores", () => {
   assert.equal(cnpjValid("11222333000181"), true);
   assert.equal(cnpj({ cnpj: "11.222.333/0001-81" }), "11222333000181");
@@ -192,6 +286,22 @@ Deno.test("school-admin aceita as ações da TI e planilha maior", async () => {
   }));
   assert.equal(response.status, 200);
   assert.equal(calls.length, 1);
+});
+
+Deno.test("school-admin aceita ações da área de equipes de robótica", async () => {
+  const { handler, calls } = setup();
+  for (const action of [
+    "robotics_dashboard",
+    "robotics_save_team_profile",
+    "robotics_save_competitor_profile",
+    "robotics_save_event",
+    "robotics_save_score",
+    "robotics_save_run",
+  ]) {
+    const response = await handler(request({ action }));
+    assert.equal(response.status, 200);
+  }
+  assert.equal(calls.length, 6);
 });
 
 Deno.test("planilha de convites: 1 a 500 linhas, campos aparados", () => {

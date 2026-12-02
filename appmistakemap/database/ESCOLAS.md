@@ -60,6 +60,38 @@ Regras:
 - `guardian_consent_pending(user)`: estudante menor de 18 anos, sem papel de estudante numa escola, sem turma de escola e sem aceite ativo do responsável. As funções de IA (analyze-attempt, generate-practice, study-material, dissertativa do question-bank e process-batch) recusam enquanto for verdadeiro. Conta antiga sem data de nascimento não é bloqueada.
 - Conta sem perfil e sem papel vê "Quem é você?". Quem já tem papel (convite, planilha) pula a tela. Mais de um papel → seletor de perfil no topo.
 
+## Área das equipes de robótica
+
+Migration `20261202020000_robotics_team_hub.sql`; as operações passam pela Edge
+Function `school-admin`, executadas com a sessão do usuário. O professor/técnico
+responsável (dono, coordenação ou professor da escola) mantém o perfil da equipe,
+o calendário e as avaliações. Participantes consultam os dados da equipe e o
+calendário; cada competidor só edita o próprio perfil de interesses, habilidades
+e objetivo de aprendizado.
+
+- `robotics_team_profiles`: descrição, temporada, nome do robô, objetivos e
+  equipamentos.
+- `robotics_competitor_profiles`: nome de exibição e informações que o
+  competidor escolhe compartilhar com a equipe.
+- `robotics_events`: encontros, mentorias, eventos e competições, com resumo,
+  detalhes, local e horários.
+- `robotics_event_scores`: critérios e pontuações configuráveis por competição,
+  com notas normalizadas no dashboard para comparação entre eventos.
+- `robotics_robot_runs`: resultados de treinos do robô, sempre com duração de
+  150 segundos (2min30s), registrada após o cronômetro da tela terminar.
+
+As tabelas têm RLS. Competidores não alteram o calendário, o perfil da equipe ou
+as avaliações; a duração do treino também é imposta no banco. O perfil individual
+é visível à equipe e não deve conter dados pessoais sensíveis. Testes locais:
+`scripts/verify-signup-profiles.sh`.
+
+Para competições FLL, o atalho **Modelo de rubrica FLL** oferece Core Values,
+Projeto de Inovação e Design do Robô, com níveis de 1 a 4. É um apoio para
+registrar avaliações baseado nos materiais de referência; nomes e critérios
+podem variar por edição, então confirme a rubrica oficial usada no evento.
+Pontuação do Desafio do Robô e outros critérios continuam disponíveis no
+registro manual, com pontuação máxima configurável.
+
 ## Relatórios da escola (migration 20261112210000)
 
 `public.school_reports(p_school, p_months)` devolve, num jsonb, o relatório

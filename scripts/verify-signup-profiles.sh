@@ -24,6 +24,7 @@ run -f "$mig/20261102003100_catalog_exercises.sql"
 run -f "$mig/20261106020000_learning_platform_commercial.sql"
 run -f "$mig/20261111050000_schools_and_roles.sql"
 run -f "$mig/20261111223000_signup_profiles.sql"
+run -f "$mig/20261202080000_robotics_team_hub.sql"
 run -o /dev/null -f "$here/tests.sql" 2>&1 | sed -e 's/^psql:[^ ]* //' -e 's/^NOTICE:  //'
 [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
 echo "verify-signup-profiles: todos os testes passaram"

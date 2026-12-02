@@ -84,6 +84,48 @@ void main() {
     expect(find.text('Sobre o App'), findsNothing);
   });
 
+  for (final width in [320.0, 390.0, 768.0, 1280.0]) {
+    testWidgets('Robótica aparece só para participante em ${width.toInt()}px', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      var aberturas = 0;
+      Widget tela(VoidCallback? onRobotics) => FluentApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(width == 320 ? 2 : 1),
+          ),
+          child: child!,
+        ),
+        home: AppNavigationShell(
+          selectedIndex: 0,
+          onSelected: (_) {},
+          onStudy: () {},
+          onRobotics: onRobotics,
+          hasAdmin: false,
+          child: const SizedBox.expand(),
+        ),
+      );
+
+      await tester.pumpWidget(tela(null));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('navigation-robotics')), findsNothing);
+
+      await tester.pumpWidget(tela(() => aberturas++));
+      await tester.pumpAndSettle();
+      final botao = find.byKey(const ValueKey('navigation-robotics'));
+      expect(botao, findsOneWidget);
+      expect(tester.getSize(botao).height, greaterThanOrEqualTo(44));
+      await tester.tap(botao);
+      await tester.pumpAndSettle();
+      expect(aberturas, 1);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final width in [390.0, 768.0, 1280.0]) {
     testWidgets('Estudar fica à vista em ${width.toInt()}px', (tester) async {
       tester.view.physicalSize = Size(width, 900);

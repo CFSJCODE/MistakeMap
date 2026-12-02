@@ -21,6 +21,12 @@ export const SCHOOL_ADMIN_ACTIONS = [
   "create_team",
   "join_team",
   "leave_team",
+  "robotics_dashboard",
+  "robotics_save_team_profile",
+  "robotics_save_competitor_profile",
+  "robotics_save_event",
+  "robotics_save_score",
+  "robotics_save_run",
   "it_directory",
   "it_member_sessions",
   "it_revoke_sessions",
@@ -71,6 +77,13 @@ export const COMPETITIONS = [
   "projeto",
   "outra",
 ] as const;
+export const ROBOTICS_EVENT_KINDS = [
+  "meeting",
+  "mentoring",
+  "event",
+  "competition",
+  "other",
+] as const;
 
 /** Papel de escola que cada perfil do cadastro aceita receber por convite. */
 export const INVITE_ROLES_BY_PERSONA: Record<Persona, readonly SchoolRole[]> = {
@@ -117,6 +130,69 @@ export const competition = (input: Input) =>
   input.competition == null
     ? "projeto"
     : oneOf(input, "competition", COMPETITIONS);
+export const roboticsEventKind = (input: Input) =>
+  oneOf(input, "kind", ROBOTICS_EVENT_KINDS);
+
+export function roboticsCompetition(input: Input): string | null {
+  const value = input.competition;
+  if (value == null || value === "") return null;
+  return oneOf(input, "competition", COMPETITIONS);
+}
+
+export function roboticsNumber(input: Input, key: string, min: number): number {
+  const raw = input[key];
+  const value = typeof raw === "number"
+    ? raw
+    : typeof raw === "string" && raw.trim() !== ""
+    ? Number(raw)
+    : Number.NaN;
+  if (!Number.isFinite(value) || value < min || value > 999999) {
+    throw invalid(key);
+  }
+  return value;
+}
+
+export function validateRoboticsFllRubricScore(input: Input): void {
+  const criterion = text(input, "criterion", 80);
+  const area = criterion.trim().split("·", 1)[0].trim().toLowerCase();
+  if (
+    ![
+      "desafio do robô",
+      "core values",
+      "projeto de inovação",
+      "design do robô",
+    ].includes(area)
+  ) return;
+  const score = roboticsNumber(input, "score", 0);
+  const maxScore = roboticsNumber(input, "max_score", 0.01);
+  if (!Number.isInteger(score) || score < 1 || score > 4) {
+    throw invalid("score");
+  }
+  if (maxScore !== 4) throw invalid("max_score");
+}
+
+export function validateRoboticsFllScoresForCompetition(
+  competitionValue: string | null,
+  scores: Array<{ criterion: string; score: number; max_score: number }>,
+): void {
+  if (competitionValue !== "fll") return;
+  for (const score of scores) {
+    validateRoboticsFllRubricScore(score);
+  }
+}
+
+export function roboticsTimestamp(input: Input, key: string): string {
+  const value = input[key];
+  if (
+    typeof value !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/
+      .test(value) ||
+    !Number.isFinite(Date.parse(value))
+  ) {
+    throw invalid(key);
+  }
+  return new Date(value).toISOString();
+}
 
 /** Lista opcional de papéis esperados para o convite (o perfil escolhido). */
 export function expectedRoles(input: Input): SchoolRole[] | null {
