@@ -1507,6 +1507,18 @@ class _TelaNavegacaoState extends State<TelaNavegacao> {
     }
   }
 
+  Future<void> _abrirRobotica() async {
+    if (_paginaAberta) return;
+    final scope = EquipesRoboticaScope.maybeOf(context);
+    if (scope == null || scope.equipes.isEmpty) return;
+    setState(() => _paginaAberta = true);
+    try {
+      await abrirAreaRobotica(context, scope);
+    } finally {
+      if (mounted) setState(() => _paginaAberta = false);
+    }
+  }
+
   Future<void> _abrirAprender() async {
     if (_paginaAberta) return;
     setState(() => _paginaAberta = true);
@@ -1631,6 +1643,10 @@ class _TelaNavegacaoState extends State<TelaNavegacao> {
           : WindowsIcons.admin,
       onStudy: () => _irAoMapa(ErrorMapRequest.study),
       onAnalysis: () => _irAoMapa(ErrorMapRequest.analysis),
+      onRobotics:
+          EquipesRoboticaScope.maybeOf(context)?.equipes.isNotEmpty == true
+          ? _abrirRobotica
+          : null,
       child: PopScope(
         // Escondido atrás de outro perfil, não segura o voltar do painel.
         canPop: _indiceAtual == 0 || !PerfilEmTela.of(context),

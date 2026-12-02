@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' as material;
 import '../school/escola_repositorio.dart';
 import '../school/escola_ui.dart';
 import '../school/perfil_modelos.dart';
+import '../theme/design_tokens.dart';
 import 'robotics_team_page.dart';
 
 class EquipesRoboticaScope extends InheritedWidget {
@@ -23,6 +24,43 @@ class EquipesRoboticaScope extends InheritedWidget {
   @override
   bool updateShouldNotify(EquipesRoboticaScope oldWidget) =>
       equipes != oldWidget.equipes || repositorio != oldWidget.repositorio;
+}
+
+/// Entrada única para o aluno: abre a equipe diretamente ou permite escolher
+/// quando participa de mais de uma. A página da equipe contém as quatro áreas.
+Future<void> abrirAreaRobotica(
+  BuildContext context,
+  EquipesRoboticaScope scope,
+) {
+  if (scope.equipes.isEmpty) return Future<void>.value();
+  if (scope.equipes.length == 1) {
+    final equipe = scope.equipes.single;
+    return Navigator.of(context).push<void>(
+      material.MaterialPageRoute<void>(
+        builder: (_) => RoboticsTeamPage(
+          teamId: equipe.id,
+          teamName: equipe.nome,
+          repository: scope.repositorio,
+        ),
+      ),
+    );
+  }
+  return Navigator.of(context).push<void>(
+    material.MaterialPageRoute<void>(
+      builder: (_) => ScaffoldPage(
+        header: const PageHeader(title: Text('Robótica')),
+        content: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: Espaco.larguraLeitura),
+            child: ListView(
+              padding: const EdgeInsets.all(Espaco.md),
+              children: [AtalhoEquipesRobotica(scope: scope)],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class AtalhoEquipesRobotica extends StatelessWidget {
