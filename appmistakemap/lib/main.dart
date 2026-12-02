@@ -68,6 +68,7 @@ import 'school/porta_perfil.dart';
 import 'team/central_equipe.dart';
 import 'team/central_equipe_dados.dart';
 import 'team/relato_erros.dart';
+import 'team/robotics_team_entry.dart';
 
 part 'caderno_erros.dart';
 part 'learning_platform.dart';
@@ -2774,6 +2775,9 @@ class _TelaInicialState extends State<TelaInicial> {
                         summary: _resumo(context),
                         shortcuts: _atalhos(),
                       ),
+                      if (EquipesRoboticaScope.maybeOf(context)
+                          case final scope?)
+                        AtalhoEquipesRobotica(scope: scope),
                     ],
                   ),
                 ),

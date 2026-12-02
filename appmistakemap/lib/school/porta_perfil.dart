@@ -14,6 +14,7 @@ import 'escola_ui.dart';
 import 'painel_escola.dart';
 import 'perfil_modelos.dart';
 import 'quem_e_voce.dart';
+import '../team/robotics_team_entry.dart';
 
 // ─── Porta de perfil ─────────────────────────────────────────────────────────
 // Fica entre o login e o app. Conta sem perfil vê "Quem é você?"; menor sem
@@ -222,7 +223,14 @@ class _PortaDePerfilState extends State<PortaDePerfil> {
     final pilha = IndexedStack(
       index: noEstudante ? 0 : 1,
       children: [
-        PerfilEmTela(visivel: noEstudante, child: widget.estudante),
+        PerfilEmTela(
+          visivel: noEstudante,
+          child: EquipesRoboticaScope(
+            equipes: ctx.equipes,
+            repositorio: _repo,
+            child: widget.estudante,
+          ),
+        ),
         noEstudante ? const SizedBox() : conteudo,
       ],
     );

@@ -3,6 +3,7 @@ import '../theme/esqueleto.dart';
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/material.dart' as material;
 
 import '../theme/botao_redondo.dart';
 import '../theme/motion.dart';
@@ -23,6 +24,7 @@ import 'painel_ti.dart';
 import 'perfil_modelos.dart';
 import 'secoes_escola.dart';
 import 'ti_modelos.dart' show LicencasTi;
+import '../team/robotics_team_page.dart';
 
 // ─── Tela inicial dos perfis de escola ───────────────────────────────────────
 // Dono, Financeiro/Compras, coordenação, TI e professor: escola, convites,
@@ -266,6 +268,23 @@ class _TelaPainelEscolaState extends State<TelaPainelEscola> {
           'cadastro, digitam este código e escolhem a função.',
     );
     await _carregar();
+  }
+
+  Future<void> _abrirEquipe(DadosEscola equipe) async {
+    final id = equipe['id'];
+    if (id is! String || id.isEmpty) {
+      setState(() => _erro = 'Não foi possível identificar esta equipe.');
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      material.MaterialPageRoute<void>(
+        builder: (_) => RoboticsTeamPage(
+          teamId: id,
+          teamName: '${equipe['name'] ?? 'Equipe de robótica'}',
+          repository: widget.repositorio,
+        ),
+      ),
+    );
   }
 
   @override
@@ -752,7 +771,17 @@ class _TelaPainelEscolaState extends State<TelaPainelEscola> {
       for (final e in equipes)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Text('${e['name']} · ${competicoes[e['competition']] ?? ''}'),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${e['name']} · ${competicoes[e['competition']] ?? ''}',
+                ),
+              ),
+              if (podeCriar)
+                BotaoEscola('Abrir equipe', onPressed: () => _abrirEquipe(e)),
+            ],
+          ),
         ),
       if (equipes.isEmpty)
         const Padding(

@@ -9,7 +9,13 @@ import type postgres from "postgresjs";
 import { PublicError } from "./ai_contract.ts";
 import type { Database } from "./ai_service.ts";
 import { GUARDIAN_CONSENT_VERSION } from "./guardian_consent.ts";
-import { flag, id, type Input, text } from "./platform_contract.ts";
+import {
+  flag,
+  id,
+  optionalId,
+  type Input,
+  text,
+} from "./platform_contract.ts";
 import { platformOperation } from "./platform_service.ts";
 import {
   birthDate,
@@ -28,6 +34,12 @@ import {
   schoolRole,
   shortCode,
   teamRole,
+  roboticsCompetition,
+  roboticsEventKind,
+  roboticsNumber,
+  roboticsTimestamp,
+  validateRoboticsFllRubricScore,
+  validateRoboticsFllScoresForCompetition,
 } from "./school_admin_contract.ts";
 import { isSchoolItAction, schoolItOperation } from "./school_it_service.ts";
 
@@ -170,6 +182,178 @@ async function schoolOverview(sql: Database, user: string, school: string) {
       staff,
     };
   });
+}
+
+async function roboticsDashboard(
+  sql: Database,
+  user: string,
+  teamId: string,
+) {
+  return await asUser(sql, user, async (tx) => {
+    const [team] = await tx`SELECT id, name, competition
+      FROM public.school_teams WHERE id=${teamId} AND archived_at IS NULL`;
+    if (!team) {
+      throw new PublicError(404, "not_found", "Equipe não encontrada.");
+    }
+    const [access] = await tx`SELECT
+      public.is_team_member(${teamId}::uuid) AS member,
+      public.can_manage_robotics_team(${teamId}::uuid) AS manager`;
+    if (access?.member !== true && access?.manager !== true) {
+      throw new PublicError(403, "forbidden", "Você não participa desta equipe.");
+    }
+    const [profile] = await tx`SELECT description, robot_name, season, goals,
+      equipment, updated_at FROM public.robotics_team_profiles
+      WHERE team_id=${teamId}`;
+    const members = await tx`SELECT m.team_role,
+        coalesce(p.display_name, '') AS display_name,
+        coalesce(p.interests, '') AS interests,
+        coalesce(p.skills, '') AS skills,
+        coalesce(p.learning_goal, '') AS learning_goal,
+        (m.user_id=${user}::uuid) AS is_me
+      FROM public.school_team_members m
+      LEFT JOIN public.robotics_competitor_profiles p
+        ON p.team_id=m.team_id AND p.user_id=m.user_id
+      WHERE m.team_id=${teamId}
+      ORDER BY lower(coalesce(p.display_name, '')), m.joined_at`;
+    const events = await tx`SELECT id, kind, title, summary, details, starts_at,
+        ends_at, location, competition, cancelled
+      FROM public.robotics_events WHERE team_id=${teamId}
+      ORDER BY starts_at DESC, id DESC LIMIT 201`;
+    const eventsTruncated = events.length > 200;
+    const visibleEvents = events.slice(0, 200);
+    const scores = await tx`SELECT s.event_id, s.criterion, s.score::float8 AS score,
+        s.max_score::float8 AS max_score, s.notes
+      FROM public.robotics_event_scores s
+      JOIN public.robotics_events e ON e.id=s.event_id
+      WHERE e.team_id=${teamId} AND e.id IN (
+        SELECT id FROM public.robotics_events
+        WHERE team_id=${teamId}
+        ORDER BY starts_at DESC, id DESC LIMIT 200
+      )
+      ORDER BY e.starts_at DESC, lower(s.criterion)`;
+    const runs = await tx`SELECT id, duration_seconds, score::float8 AS score,
+        notes, created_at FROM public.robotics_robot_runs
+      WHERE team_id=${teamId}
+      ORDER BY created_at DESC, id DESC LIMIT 101`;
+    const runsTruncated = runs.length > 100;
+    const visibleRuns = runs.slice(0, 100);
+    const [eventStatistics] = await tx`SELECT
+        count(*) FILTER (WHERE e.kind='competition')::int AS competition_events,
+        count(*) FILTER (
+          WHERE e.kind='competition' AND s.maximum > 0
+        )::int AS scored_events,
+        round(avg(100.0 * s.total / nullif(s.maximum, 0)) FILTER (
+          WHERE e.kind='competition' AND s.maximum > 0
+        ), 1)::float8 AS average_event_percent,
+        max(100.0 * s.total / nullif(s.maximum, 0)) FILTER (
+          WHERE e.kind='competition' AND s.maximum > 0
+        )::float8 AS best_event_percent
+      FROM public.robotics_events e
+      LEFT JOIN LATERAL (
+        SELECT coalesce(sum(score), 0) AS total,
+          coalesce(sum(max_score), 0) AS maximum
+        FROM public.robotics_event_scores WHERE event_id=e.id
+      ) s ON true
+      WHERE e.team_id=${teamId}`;
+    const [runStatistics] = await tx`SELECT count(*)::int AS runs,
+        round(avg(score), 1)::float8 AS average_run_score,
+        max(score)::float8 AS best_run_score
+      FROM public.robotics_robot_runs WHERE team_id=${teamId}`;
+
+    const byEvent = new Map<string, Record<string, unknown>[]>();
+    for (const score of scores) {
+      const eventId = String(score.event_id);
+      const group = byEvent.get(eventId) ?? [];
+      group.push({
+        criterion: score.criterion,
+        score: Number(score.score),
+        max_score: Number(score.max_score),
+        notes: score.notes,
+      });
+      byEvent.set(eventId, group);
+    }
+    const eventRows = visibleEvents.map((event) => {
+      const eventScores = byEvent.get(String(event.id)) ?? [];
+      const total = eventScores.reduce(
+        (sum, item) => sum + Number(item.score),
+        0,
+      );
+      const maximum = eventScores.reduce(
+        (sum, item) => sum + Number(item.max_score),
+        0,
+      );
+      return {
+        ...event,
+        scores: eventScores,
+        score_total: total,
+        score_maximum: maximum,
+        score_percent: maximum > 0
+          ? Math.round((total / maximum) * 1000) / 10
+          : null,
+      };
+    });
+    return {
+      team,
+      manager: access?.manager === true,
+      member: access?.member === true,
+      profile: profile ?? {
+        description: "",
+        robot_name: "",
+        season: "",
+        goals: "",
+        equipment: "",
+      },
+      me: members.find((item) => item.is_me) ?? null,
+      members,
+      events: eventRows,
+      events_truncated: eventsTruncated,
+      runs: visibleRuns,
+      runs_truncated: runsTruncated,
+      statistics: {
+        competition_events: Number(eventStatistics.competition_events),
+        scored_events: Number(eventStatistics.scored_events),
+        average_event_percent: eventStatistics.average_event_percent == null
+          ? null
+          : Number(eventStatistics.average_event_percent),
+        best_event_percent: eventStatistics.best_event_percent == null
+          ? null
+          : Number(eventStatistics.best_event_percent),
+        runs: Number(runStatistics.runs),
+        average_run_score: runStatistics.average_run_score == null
+          ? null
+          : Number(runStatistics.average_run_score),
+        best_run_score: runStatistics.best_run_score == null
+          ? null
+          : Number(runStatistics.best_run_score),
+      },
+    };
+  });
+}
+
+async function requireRoboticsManager(
+  tx: Tx,
+  teamId: string,
+): Promise<void> {
+  const [row] = await tx`SELECT
+    public.can_manage_robotics_team(${teamId}::uuid) AS allowed`;
+  if (row?.allowed !== true) {
+    throw new PublicError(
+      403,
+      "forbidden",
+      "Somente o professor ou técnico responsável pode alterar esses dados.",
+    );
+  }
+}
+
+async function requireRoboticsMember(
+  tx: Tx,
+  teamId: string,
+): Promise<void> {
+  const [row] = await tx`SELECT
+    public.is_team_member(${teamId}::uuid) AS allowed`;
+  if (row?.allowed !== true) {
+    throw new PublicError(403, "forbidden", "Você não participa desta equipe.");
+  }
 }
 
 export async function schoolAdminOperation(
@@ -384,6 +568,170 @@ export async function schoolAdminOperation(
         (tx) => tx`SELECT public.leave_school_team(${team}::uuid)`,
       );
       return { left: true };
+    }
+    case "robotics_dashboard": {
+      return await roboticsDashboard(sql, user, id(input, "team_id"));
+    }
+    case "robotics_save_team_profile": {
+      const teamId = id(input, "team_id");
+      const description = text(input, "description", 1600, true);
+      const robotName = text(input, "robot_name", 120, true);
+      const season = text(input, "season", 60, true);
+      const goals = text(input, "goals", 2000, true);
+      const equipment = text(input, "equipment", 2000, true);
+      await asUser(sql, user, async (tx) => {
+        await requireRoboticsManager(tx, teamId);
+        await tx`INSERT INTO public.robotics_team_profiles
+          (team_id, description, robot_name, season, goals, equipment)
+          VALUES (${teamId}::uuid, ${description}, ${robotName}, ${season},
+            ${goals}, ${equipment})
+          ON CONFLICT (team_id) DO UPDATE SET
+            description=excluded.description, robot_name=excluded.robot_name,
+            season=excluded.season, goals=excluded.goals,
+            equipment=excluded.equipment, updated_at=now()`;
+      });
+      return { saved: true };
+    }
+    case "robotics_save_competitor_profile": {
+      const teamId = id(input, "team_id");
+      const displayName = text(input, "display_name", 80, true);
+      const interests = text(input, "interests", 800, true);
+      const skills = text(input, "skills", 800, true);
+      const learningGoal = text(input, "learning_goal", 800, true);
+      await asUser(sql, user, async (tx) => {
+        await requireRoboticsMember(tx, teamId);
+        await tx`INSERT INTO public.robotics_competitor_profiles
+          (team_id, user_id, display_name, interests, skills, learning_goal)
+          VALUES (${teamId}::uuid, ${user}::uuid, ${displayName}, ${interests},
+            ${skills}, ${learningGoal})
+          ON CONFLICT (team_id, user_id) DO UPDATE SET
+            display_name=excluded.display_name, interests=excluded.interests,
+            skills=excluded.skills, learning_goal=excluded.learning_goal,
+            updated_at=now()`;
+      });
+      return { saved: true };
+    }
+    case "robotics_save_event": {
+      const teamId = id(input, "team_id");
+      const eventId = optionalId(input, "event_id");
+      const kind = roboticsEventKind(input);
+      const title = text(input, "title", 160);
+      const summary = text(input, "summary", 240, true);
+      const details = text(input, "details", 4000, true);
+      const startsAt = roboticsTimestamp(input, "starts_at");
+      const endsAt = roboticsTimestamp(input, "ends_at");
+      const location = text(input, "location", 160, true);
+      const competitionValue = roboticsCompetition(input);
+      const cancelled = flag(input, "cancelled");
+      if (Date.parse(endsAt) <= Date.parse(startsAt)) {
+        throw new PublicError(
+          400,
+          "invalid_field",
+          "O término precisa ser depois do início.",
+        );
+      }
+      if (kind === "competition" && competitionValue == null) {
+        throw new PublicError(
+          400,
+          "invalid_field",
+          "Escolha a competição deste evento.",
+        );
+      }
+      await asUser(sql, user, async (tx) => {
+        await requireRoboticsManager(tx, teamId);
+        if (eventId) {
+          const [existingEvent] = await tx`SELECT id FROM public.robotics_events
+            WHERE id=${eventId}::uuid AND team_id=${teamId}::uuid
+            FOR UPDATE`;
+          if (!existingEvent) {
+            throw new PublicError(404, "not_found", "Evento não encontrado.");
+          }
+          if (kind === "competition" && competitionValue === "fll") {
+            const existingScores = await tx`SELECT criterion,
+                score::float8 AS score, max_score::float8 AS max_score
+              FROM public.robotics_event_scores
+              WHERE event_id=${eventId}::uuid`;
+            validateRoboticsFllScoresForCompetition(
+              competitionValue,
+              existingScores.map((score) => ({
+                criterion: String(score.criterion),
+                score: Number(score.score),
+                max_score: Number(score.max_score),
+              })),
+            );
+          }
+          const updated = await tx`UPDATE public.robotics_events SET
+            kind=${kind}, title=${title}, summary=${summary}, details=${details},
+            starts_at=${startsAt}::timestamptz, ends_at=${endsAt}::timestamptz,
+            location=${location}, competition=${competitionValue},
+            cancelled=${cancelled}, updated_at=now()
+            WHERE id=${eventId}::uuid AND team_id=${teamId}::uuid
+            RETURNING id`;
+          if (updated.length === 0) {
+            throw new PublicError(404, "not_found", "Evento não encontrado.");
+          }
+        } else {
+          await tx`INSERT INTO public.robotics_events
+            (team_id, kind, title, summary, details, starts_at, ends_at,
+             location, competition, cancelled, created_by)
+            VALUES (${teamId}::uuid, ${kind}, ${title}, ${summary}, ${details},
+              ${startsAt}::timestamptz, ${endsAt}::timestamptz, ${location},
+              ${competitionValue}, ${cancelled}, ${user}::uuid)`;
+        }
+      });
+      return { saved: true };
+    }
+    case "robotics_save_score": {
+      const teamId = id(input, "team_id");
+      const eventId = id(input, "event_id");
+      const criterion = text(input, "criterion", 80);
+      const score = roboticsNumber(input, "score", 0);
+      const maxScore = roboticsNumber(input, "max_score", 0.01);
+      const notes = text(input, "notes", 500, true);
+      if (score > maxScore) {
+        throw new PublicError(400, "invalid_field", "A nota excede o máximo.");
+      }
+      await asUser(sql, user, async (tx) => {
+        await requireRoboticsManager(tx, teamId);
+        const [event] = await tx`SELECT id, competition FROM public.robotics_events
+          WHERE id=${eventId}::uuid AND team_id=${teamId}::uuid
+            AND kind='competition'`;
+        if (!event) {
+          throw new PublicError(
+            404,
+            "not_found",
+            "Avaliações só podem ser registradas em uma competição da equipe.",
+          );
+        }
+        if (event.competition === "fll") {
+          validateRoboticsFllRubricScore({
+            criterion,
+            score,
+            max_score: maxScore,
+          });
+        }
+        await tx`INSERT INTO public.robotics_event_scores
+          (event_id, criterion, score, max_score, notes, updated_by)
+          VALUES (${eventId}::uuid, ${criterion}, ${score}, ${maxScore},
+            ${notes}, ${user}::uuid)
+          ON CONFLICT (event_id, criterion_key) DO UPDATE SET
+            criterion=excluded.criterion, score=excluded.score,
+            max_score=excluded.max_score, notes=excluded.notes,
+            updated_by=excluded.updated_by, updated_at=now()`;
+      });
+      return { saved: true };
+    }
+    case "robotics_save_run": {
+      const teamId = id(input, "team_id");
+      const score = roboticsNumber(input, "score", 0);
+      const notes = text(input, "notes", 500, true);
+      await asUser(sql, user, async (tx) => {
+        await requireRoboticsMember(tx, teamId);
+        await tx`INSERT INTO public.robotics_robot_runs
+          (team_id, performed_by, duration_seconds, score, notes)
+          VALUES (${teamId}::uuid, ${user}::uuid, 150, ${score}, ${notes})`;
+      });
+      return { saved: true, duration_seconds: 150 };
     }
   }
 }
