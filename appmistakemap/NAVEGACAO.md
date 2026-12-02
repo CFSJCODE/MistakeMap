@@ -197,3 +197,8 @@ reaproveitar é uma decisão à parte.
 
 Não validado neste ciclo: tablet e dobrável físicos, leitor de tela real
 (TalkBack) e Windows/Web com mouse além dos testes de hover já existentes.
+
+
+## 7. Acesso à Robótica para estudantes
+
+O botão **Robótica** aparece na navegação apenas quando o estudante participa de uma equipe. No celular, fica na barra inferior; em janelas médias e largas, fica no trilho. Abre o painel da equipe com perfil, calendário, competições OBR/FLL, avaliações, estatísticas e treinos de 2min30s. Se houver mais de uma equipe, o estudante escolhe qual abrir. Ao voltar, retorna à tela anterior. Estudantes sem vínculo continuam com a navegação habitual.
