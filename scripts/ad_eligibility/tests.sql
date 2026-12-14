@@ -8,10 +8,12 @@
 \set prof   '''a0000000-0000-4000-8000-000000000006'''
 \set semidd '''a0000000-0000-4000-8000-000000000007'''
 \set expir  '''a0000000-0000-4000-8000-000000000008'''
+\set profp  '''a0000000-0000-4000-8000-000000000009'''
 
 insert into auth.users(id, email) values
   (:adulto,'a@x.dev'),(:menor,'m@x.dev'),(:alunoe,'e@x.dev'),(:pro,'p@x.dev'),
-  (:dev,'d@x.dev'),(:prof,'t@x.dev'),(:semidd,'s@x.dev'),(:expir,'x@x.dev');
+  (:dev,'d@x.dev'),(:prof,'t@x.dev'),(:semidd,'s@x.dev'),(:expir,'x@x.dev'),
+  (:profp,'pp@x.dev');
 insert into public.user_signups(user_id, persona, birth_date) values
   (:adulto,'student', current_date - interval '25 years'),
   (:menor,'student_team', current_date - interval '15 years'),
@@ -19,7 +21,9 @@ insert into public.user_signups(user_id, persona, birth_date) values
   (:pro,'student', current_date - interval '30 years'),
   (:dev,'student', current_date - interval '30 years'),
   (:prof,'teacher', null),
-  (:expir,'student', current_date - interval '22 years');
+  (:expir,'student', current_date - interval '22 years'),
+  (:profp,'student', current_date - interval '35 years');
+insert into public.platform_teachers(user_id) values (:profp);
 insert into public.profiles(id, role) values (:dev,'developer')
   on conflict (id) do update set role = excluded.role;
 insert into public.platform_entitlements(user_id, plan) values (:pro,'pro');
@@ -49,6 +53,7 @@ select pg_temp.ok(public.ad_eligibility(:expir), 'Pro vencido volta ao grátis e
 select pg_temp.ok(not public.ad_eligibility(:dev), 'conta developer não vê');
 select pg_temp.ok(not public.ad_eligibility(:prof), 'professor não vê');
 select pg_temp.ok(not public.ad_eligibility(:semidd), 'sem cadastro de idade não vê');
+select pg_temp.ok(not public.ad_eligibility(:profp), 'professor aprovado na plataforma (cadastrado como estudante) não vê');
 
 set role authenticated;
 select set_config('request.jwt.claim.sub', :adulto, false);

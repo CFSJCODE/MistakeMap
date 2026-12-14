@@ -5,10 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 Widget _app(Widget filho, {bool parado = false}) => Directionality(
   textDirection: TextDirection.ltr,
   child: MediaQuery(
-    data: MediaQueryData(
-      size: const Size(390, 844),
-      disableAnimations: parado,
-    ),
+    data: MediaQueryData(size: const Size(390, 844), disableAnimations: parado),
     child: Align(
       alignment: Alignment.topCenter,
       child: SizedBox(width: 390, child: filho),

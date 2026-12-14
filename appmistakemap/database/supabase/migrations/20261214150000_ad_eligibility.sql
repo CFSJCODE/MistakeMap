@@ -2,7 +2,8 @@
 -- nunca no app. Regra da proposta: anúncio só para ADULTO no plano GRÁTIS,
 -- sem vínculo com escola. Nunca para menor de 18 anos, idade desconhecida,
 -- aluno de escola (qualquer plano), turma de escola, equipe de robótica da
--- escola, Pro/piloto ativo, professor/gestão ou contas admin/developer.
+-- escola, Pro/piloto ativo, professor/gestão (inclusive professor aprovado
+-- na plataforma) ou contas admin/developer.
 --
 -- O banner começa DESLIGADO (ad_config.banner_enabled = false). Para ligar,
 -- depois de criar a conta AdMob e publicar o release nativo com os IDs reais:
@@ -45,6 +46,9 @@ language sql stable security definer set search_path = '' as $$
       where pm.user_id = p_user and c.school_id is not null)
     and not exists(
       select 1 from public.school_team_members t where t.user_id = p_user)
+    -- Professor aprovado na plataforma (mesmo sem escola) não vê anúncio.
+    and not exists(
+      select 1 from public.platform_teachers pt where pt.user_id = p_user)
     -- Pro ou piloto vigente não vê anúncio.
     and not exists(
       select 1 from public.platform_entitlements e

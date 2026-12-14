@@ -95,9 +95,8 @@ void main() {
       var aberturas = 0;
       Widget tela(VoidCallback? onRobotics) => FluentApp(
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(width == 320 ? 2 : 1),
-          ),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(width == 320 ? 2 : 1)),
           child: child!,
         ),
         home: AppNavigationShell(
