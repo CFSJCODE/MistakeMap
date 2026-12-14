@@ -19,6 +19,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'anuncios/banner_anuncio.dart';
 import 'theme/aparencia.dart';
 import 'theme/design_tokens.dart';
 import 'theme/control_styles.dart';
@@ -2642,6 +2643,7 @@ class TelaInicial extends StatefulWidget {
 
 class _TelaInicialState extends State<TelaInicial> {
   final _studyTodayKey = GlobalKey<StudyTodayPanelState>();
+  int _geracaoAnuncio = 0;
   int _totalExercicios = 0;
   int _paraRevisar = 0;
   String _analisesConcluidas = '—';
@@ -2661,6 +2663,9 @@ class _TelaInicialState extends State<TelaInicial> {
   // Pública para a navegação recarregar ao voltar ao Início: as abas ficam
   // vivas no IndexedStack e o initState não roda de novo.
   Future<void> carregarEstatisticas() async {
+    // O banner pergunta de novo ao servidor no próximo build (entrou em
+    // escola, virou Pro ou o anúncio foi desligado).
+    _geracaoAnuncio++;
     unawaited(_studyTodayKey.currentState?.refresh() ?? Future<void>.value());
     try {
       final sync = _sync(widget.user.id);
@@ -2794,6 +2799,9 @@ class _TelaInicialState extends State<TelaInicial> {
                       if (EquipesRoboticaScope.maybeOf(context)
                           case final scope?)
                         AtalhoEquipesRobotica(scope: scope),
+                      // Anúncio só no fim da página e só se o servidor liberar
+                      // (adulto, plano grátis, sem escola, Android).
+                      BannerAnuncio(client: _db, geracao: _geracaoAnuncio),
                     ],
                   ),
                 ),
