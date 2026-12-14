@@ -60,4 +60,19 @@ void main() {
     );
     expect(tester.getSize(find.byType(BannerAnuncio)), Size.zero);
   });
+
+  test('conta da equipe usa o bloco de teste', () {
+    final equipe = ElegibilidadeAnuncio.daResposta({
+      'show_banner': true,
+      'test_ad': true,
+    });
+    expect(equipe.blocoAndroid, admobBannerTesteAndroid);
+    final aluno = ElegibilidadeAnuncio.daResposta({'show_banner': true});
+    expect(aluno.anuncioTeste, isFalse);
+    final textoNaoVale = ElegibilidadeAnuncio.daResposta({
+      'show_banner': true,
+      'test_ad': 'true',
+    });
+    expect(textoNaoVale.anuncioTeste, isFalse);
+  });
 }

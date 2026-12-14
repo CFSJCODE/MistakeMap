@@ -56,7 +56,7 @@ class _BannerAnuncioState extends State<BannerAnuncio> {
     _consultando = true;
     try {
       final resposta = await widget.client
-          .rpc('my_ad_eligibility')
+          .rpc('my_ad_eligibility_v2')
           .timeout(const Duration(seconds: 8));
       final elegivel = ElegibilidadeAnuncio.daResposta(resposta);
       if (!mounted) return;
@@ -77,7 +77,7 @@ class _BannerAnuncioState extends State<BannerAnuncio> {
       if (!mounted) return;
       final banner = BannerAd(
         size: AdSize.banner,
-        adUnitId: admobBannerAndroid,
+        adUnitId: elegivel.blocoAndroid,
         request: const AdRequest(),
         listener: BannerAdListener(
           onAdLoaded: (_) {
