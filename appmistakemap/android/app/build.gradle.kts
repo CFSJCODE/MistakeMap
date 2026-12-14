@@ -70,6 +70,12 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
+            // Regras extras do R8 (WorkManager/Room do pacote de anúncios).
+            // Ver proguard-rules.pro.
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }
