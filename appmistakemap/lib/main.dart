@@ -19,6 +19,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'anuncios/banner_anuncio.dart';
 import 'theme/aparencia.dart';
 import 'theme/design_tokens.dart';
 import 'theme/control_styles.dart';
@@ -2794,6 +2795,9 @@ class _TelaInicialState extends State<TelaInicial> {
                       if (EquipesRoboticaScope.maybeOf(context)
                           case final scope?)
                         AtalhoEquipesRobotica(scope: scope),
+                      // Anúncio só no fim da página e só se o servidor liberar
+                      // (adulto, plano grátis, sem escola, Android).
+                      BannerAnuncio(client: _db),
                     ],
                   ),
                 ),
