@@ -1,7 +1,7 @@
-// Banner AdMob: o que o servidor decidiu (my_ad_eligibility) e os IDs.
+// Banner AdMob: o que o servidor decidiu (my_ad_eligibility_v2) e os IDs.
 //
 // O app não decide quem vê anúncio. A regra (adulto, plano grátis, sem
-// escola, banner ligado) fica na função my_ad_eligibility do banco; aqui só
+// escola, banner ligado) fica na função my_ad_eligibility_v2 do banco; aqui só
 // se lê a resposta. Qualquer falha ou resposta estranha vale "não mostrar".
 
 import 'package:flutter/foundation.dart' show kReleaseMode;
@@ -28,6 +28,7 @@ class ElegibilidadeAnuncio {
   const ElegibilidadeAnuncio({
     required this.mostrarBanner,
     required this.classificacaoMaxima,
+    this.anuncioTeste = false,
   });
 
   /// Nada de anúncio: o padrão sempre que algo dá errado.
@@ -41,6 +42,14 @@ class ElegibilidadeAnuncio {
   /// Classificação máxima do conteúdo do anúncio no AdMob ('G' ou 'PG').
   final String classificacaoMaxima;
 
+  /// Conta da equipe (admin/developer): o servidor manda usar o bloco de
+  /// TESTE do Google, para ver o banner sem clicar em anúncio real.
+  final bool anuncioTeste;
+
+  /// Bloco a usar nesta conta.
+  String get blocoAndroid =>
+      anuncioTeste ? admobBannerTesteAndroid : admobBannerAndroid;
+
   factory ElegibilidadeAnuncio.daResposta(Object? resposta) {
     if (resposta is! Map) return nenhum;
     final mostrar = resposta['show_banner'] == true;
@@ -48,6 +57,7 @@ class ElegibilidadeAnuncio {
     return ElegibilidadeAnuncio(
       mostrarBanner: mostrar,
       classificacaoMaxima: classificacao == 'PG' ? 'PG' : 'G',
+      anuncioTeste: resposta['test_ad'] == true,
     );
   }
 }
