@@ -35,12 +35,12 @@
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
-        <!-- AdMob: ID de app de TESTE do Google. Troque pelo ID real da conta
-             AdMob (ca-app-pub-...~...) no release que ligar os anúncios. Quem
-             vê anúncio é decidido no servidor (my_ad_eligibility). -->
+        <!-- AdMob: ID do app MistakeMap na conta AdMob. Quem vê anúncio é
+             decidido no servidor (my_ad_eligibility); em debug o app usa o
+             bloco de teste do Google (lib/anuncios/anuncio_config.dart). -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="ca-app-pub-7345797857421736~7415621747" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

@@ -4,16 +4,24 @@
 // escola, banner ligado) fica na função my_ad_eligibility do banco; aqui só
 // se lê a resposta. Qualquer falha ou resposta estranha vale "não mostrar".
 
-/// IDs de TESTE publicados pelo Google. Os reais entram no build com
-/// `--dart-define=ADMOB_BANNER_ANDROID=ca-app-pub-.../...` (não são segredo,
-/// mas ficam fora do código para não misturar teste e produção).
+import 'package:flutter/foundation.dart' show kReleaseMode;
+
+/// Bloco de TESTE publicado pelo Google: usado em debug e nos testes, para
+/// ninguém da equipe clicar em anúncio real (proibido pelas políticas).
 const admobBannerTesteAndroid = 'ca-app-pub-3940256099942544/6300978111';
+
+/// Bloco real "Inicio-banner" da conta AdMob do MistakeMap. IDs de anúncio
+/// não são segredo: vão dentro do APK.
+const admobBannerRealAndroid = 'ca-app-pub-7345797857421736/6070750484';
 
 const _bannerConfigurado = String.fromEnvironment('ADMOB_BANNER_ANDROID');
 
-/// Bloco de anúncio usado no Android.
-String get admobBannerAndroid =>
-    _bannerConfigurado.isEmpty ? admobBannerTesteAndroid : _bannerConfigurado;
+/// Bloco de anúncio usado no Android: o real só no build de release, salvo
+/// `--dart-define=ADMOB_BANNER_ANDROID=...`.
+String get admobBannerAndroid {
+  if (_bannerConfigurado.isNotEmpty) return _bannerConfigurado;
+  return kReleaseMode ? admobBannerRealAndroid : admobBannerTesteAndroid;
+}
 
 /// Resposta do servidor sobre anúncios para a conta atual.
 class ElegibilidadeAnuncio {
