@@ -83,3 +83,6 @@ replay_pid*.log
 # SDK do Flutter baixado pelo build da Vercel
 /.vercel-flutter/
 .vercel
+
+# Backups locais do banco (pg_dump) e de WIP; ver docs/RETOMADA.md
+/backup-banco/
